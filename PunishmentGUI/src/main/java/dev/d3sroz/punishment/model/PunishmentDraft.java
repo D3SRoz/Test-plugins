@@ -11,6 +11,7 @@ public final class PunishmentDraft {
     private final List<String> proofLinks = new ArrayList<>();
     private PunishmentDuration duration = PunishmentDuration.PERMANENT;
     private String reason = "";
+    private boolean announced;
 
     public PunishmentDraft(PlayerRecord target, PunishmentType type) {
         this.target = target;
@@ -39,6 +40,15 @@ public final class PunishmentDraft {
 
     public void reason(String reason) {
         this.reason = reason;
+    }
+
+    /** Whether everyone on the server is told, not just staff. */
+    public boolean announced() {
+        return announced;
+    }
+
+    public void announced(boolean announced) {
+        this.announced = announced;
     }
 
     public List<String> proofLinks() {

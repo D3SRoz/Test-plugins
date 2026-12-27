@@ -5,20 +5,25 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** A six-row menu that lists entries over as many pages as needed, with buttons on the bottom row. */
+/** A framed six-row menu that lists entries over as many pages as needed, with buttons on the bottom row. */
 public abstract class PagedMenu<T> extends Menu {
 
-    private static final int PAGE_SIZE = 45;
+    private static final int COLUMNS = 7;
+    private static final int PAGE_SIZE = COLUMNS * 4;
+    private static final int EMPTY_SLOT = 22;
+
+    protected static final int HEADER_SLOT = 4;
     protected static final int BACK_SLOT = 45;
     private static final int PREVIOUS_SLOT = 48;
     protected static final int INFO_SLOT = 49;
     private static final int NEXT_SLOT = 50;
+    protected static final int SECOND_ACTION_SLOT = 52;
     protected static final int ACTION_SLOT = 53;
 
     private int page;
 
-    protected PagedMenu(Player viewer, String title) {
-        super(viewer, 6, title);
+    protected PagedMenu(Player viewer, Theme theme, String title) {
+        super(viewer, 6, theme, title);
     }
 
     protected abstract List<T> entries();
@@ -27,7 +32,10 @@ public abstract class PagedMenu<T> extends Menu {
 
     protected abstract ClickAction onClick(T entry);
 
-    /** Adds bottom-row buttons. */
+    /** Shown in the middle when there are no entries. */
+    protected abstract String emptyText();
+
+    /** Adds the header and the bottom-row buttons. */
     protected abstract void drawButtons();
 
     @Override
@@ -37,9 +45,12 @@ public abstract class PagedMenu<T> extends Menu {
         page = Math.min(page, lastPage);
 
         int start = page * PAGE_SIZE;
-        for (int slot = 0; slot < PAGE_SIZE && start + slot < entries.size(); slot++) {
-            T entry = entries.get(start + slot);
-            set(slot, icon(entry), onClick(entry));
+        for (int i = 0; i < PAGE_SIZE && start + i < entries.size(); i++) {
+            T entry = entries.get(start + i);
+            set(innerSlot(i), icon(entry), onClick(entry));
+        }
+        if (entries.isEmpty()) {
+            set(EMPTY_SLOT, Items.button(Material.STRUCTURE_VOID, emptyText()));
         }
         if (page > 0) {
             set(PREVIOUS_SLOT, Items.button(Material.ARROW, "Previous page"), click -> turnTo(page - 1));
@@ -50,8 +61,13 @@ public abstract class PagedMenu<T> extends Menu {
         drawButtons();
     }
 
-    private void turnTo(int newPage) {
+    protected final void turnTo(int newPage) {
         page = newPage;
         redraw();
+    }
+
+    /** Position inside the frame, left to right from the second row. */
+    private static int innerSlot(int index) {
+        return 9 * (index / COLUMNS + 1) + index % COLUMNS + 1;
     }
 }

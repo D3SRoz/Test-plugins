@@ -5,9 +5,20 @@ proof:
   # Example: [imgur.com, youtube.com, youtu.be, medal.tv, streamable.com]
   allowed-hosts: []
 
+announce:
+  # Punishment types that are announced to the whole server unless staff switch it off, e.g. [BAN]
+  # Staff can change this for each punishment on the confirm screen.
+  by-default: []
+
 mute:
   # Commands a muted player cannot use.
   blocked-commands: [msg, tell, w, whisper, m, r, reply, me, say, teammsg, tm]
+
+report:
+  # Reasons players can click in /report. They can also type their own.
+  reasons: [Hacking, Griefing, Toxic chat, Spam, Scamming, Inappropriate name or skin]
+  # How long a player waits between reports.
+  cooldown-seconds: 60
 
 alts:
   # Tell staff when someone joins on the same connection as a banned account.

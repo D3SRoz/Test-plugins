@@ -12,12 +12,34 @@ player:
   warned: "<yellow><bold>Warning:</bold> <white><reason>"
   unmuted: "<green>You are no longer muted."
 
+public:
+  ban: "<red><player> was banned (<duration>): <white><reason>"
+  mute: "<gold><player> was muted (<duration>): <white><reason>"
+  kick: "<aqua><player> was kicked: <white><reason>"
+  warn: "<yellow><player> was warned: <white><reason>"
+
 staff:
   punished: "<gray><white><staff></white> issued a <red><type></red> to <white><player></white> (<duration>): <white><reason></white> <dark_gray>#<id>"
   revoked: "<gray><white><staff></white> lifted the <type> on <white><player></white> <dark_gray>#<id>"
   alt-of-banned: "<yellow><player> <gray>shares a connection with banned account(s): <red><alts>"
 
+chat:
+  staff: "<dark_aqua>[<aqua>Staff<dark_aqua>] <white><player><gray>: <aqua><message>"
+  admin: "<dark_red>[<red>Admin<dark_red>] <white><player><gray>: <red><message>"
+  on: "<green>Your chat now goes to <channel> chat. Run the command again to go back."
+  off: "<gray>Your chat is public again."
+  lost: "<red>You no longer have access to that chat, so your message was not sent. Your chat is public again."
+
+report:
+  sent: "<green>Thanks. Staff have been told about <player>."
+  reviewed: "<green>Staff reviewed your report about <player>. Thank you."
+  alert: "<yellow><reporter></yellow> <gray>reported <red><player></red>: <white><reason></white> <aqua>[Click to view]"
+  waiting: "<yellow>Open reports: <white><count></white> <aqua>[Click to view]"
+
 error:
+  report-self: "<red>You cannot report yourself."
+  report-cooldown: "<red>Please wait <seconds> seconds before reporting again."
+  already-reported: "<red>You already have an open report about <player>."
   no-permission: "<red>You do not have permission to do that."
   players-only: "<red>Only players can use this menu."
   player-not-found: "<red><player> has never joined this server."
@@ -28,7 +50,7 @@ error:
   bad-proof: "<red>That link was not accepted. Use a full http(s) link<sites>."
   bad-duration: "<red>That is not a valid duration. Examples: 30m, 1d12h, 2w, permanent."
   duplicate-duration: "<red><duration> is already on the list."
-  duplicate-reason: "<red>That reason is already on the list with the same duration."
+  duplicate-reason: "<red>That reason is already on the list."
   reason-too-long: "<red>Keep the reason under <max> characters."
   save-failed: "<red>Could not save that change. Check the console."
   punishment-not-found: "<red>There is no punishment with that ID."
@@ -36,6 +58,7 @@ error:
   internal: "<red>Something went wrong. Check the console."
 
 prompt:
+  player: "<yellow>Type a player's name in chat, or <white>cancel</white>."
   reason: "<yellow>Type the reason in chat, or <white>cancel</white>."
   proof: "<yellow>Paste a proof link in chat, or type <white>cancel</white>."
   duration: "<yellow>Type a duration in chat (30m, 1d12h, 2w, permanent), or <white>cancel</white>."

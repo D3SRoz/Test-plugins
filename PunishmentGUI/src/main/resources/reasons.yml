@@ -1,16 +1,17 @@
 # Edit these in game with /punisheditor. Hand edits need /punisheditor reload.
 # A ban or mute reason without a duration lets staff choose one from the list.
+# Use durations: [7d, 30d, permanent] to punish repeat offences for longer.
 BAN:
 - reason: Use of hacked client
-  duration: 30d
+  durations: [30d, 90d, permanent]
 - reason: Griefing
-  duration: 7d
+  durations: [7d, 30d, permanent]
 - reason: Ban evasion
   duration: permanent
 - reason: Exploiting
 MUTE:
 - reason: Spam
-  duration: 1h
+  durations: [1h, 6h, 1d]
 - reason: Toxicity
   duration: 1d
 - reason: Hate speech

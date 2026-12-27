@@ -3,6 +3,7 @@ package dev.d3sroz.punishment.gui.menu;
 import dev.d3sroz.punishment.gui.Items;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.PagedMenu;
+import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.AltAccount;
 import dev.d3sroz.punishment.model.PlayerRecord;
 import dev.d3sroz.punishment.util.Dates;
@@ -21,7 +22,7 @@ public final class AltsMenu extends PagedMenu<AltAccount> {
     private final List<AltAccount> alts;
 
     public AltsMenu(Player viewer, Menus menus, PlayerRecord target, List<AltAccount> alts) {
-        super(viewer, "Alts of " + target.name());
+        super(viewer, Theme.NEUTRAL, "Alts of " + target.name());
         this.menus = menus;
         this.target = target;
         this.alts = alts;
@@ -49,6 +50,11 @@ public final class AltsMenu extends PagedMenu<AltAccount> {
     @Override
     protected ClickAction onClick(AltAccount alt) {
         return click -> menus.openPunish(viewer, new PlayerRecord(alt.uuid(), alt.name(), alt.exempt()));
+    }
+
+    @Override
+    protected String emptyText() {
+        return "No linked accounts";
     }
 
     @Override

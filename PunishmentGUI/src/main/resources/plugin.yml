@@ -2,7 +2,7 @@ name: PunishmentGUI
 version: '${project.version}'
 main: dev.d3sroz.punishment.PunishmentPlugin
 api-version: '1.21'
-description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker.
+description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker, player reports and staff chat.
 author: D3SRoz
 # Loading first gives this plugin /unban, /unmute and /alts when Essentials is installed.
 loadbefore: [Essentials]
@@ -33,6 +33,24 @@ commands:
     description: Lift a player's active mute.
     usage: /unmute <player> [reason]
     permission: punishment.revoke
+  staffchat:
+    description: Send a staff message, or switch your chat to staff chat.
+    usage: /staffchat [message]
+    permission: punishment.staffchat
+    aliases: [sc]
+  adminchat:
+    description: Send an admin message, or switch your chat to admin chat.
+    usage: /adminchat [message]
+    permission: punishment.adminchat
+    aliases: [ac]
+  report:
+    description: Report a player to staff.
+    usage: /report <player> [reason]
+    permission: punishment.report
+  reports:
+    description: View open reports.
+    usage: /reports
+    permission: punishment.reports
   punisheditor:
     description: Edit punishment reasons and durations in game.
     usage: /punisheditor [reload]
@@ -53,6 +71,8 @@ permissions:
       punishment.alts: true
       punishment.proof.add: true
       punishment.notify: true
+      punishment.reports: true
+      punishment.staffchat: true
   punishment.admin:
     description: Everything, including the in-game editor.
     default: op
@@ -62,6 +82,7 @@ permissions:
       punishment.proof.remove: true
       punishment.custom-duration: true
       punishment.editor: true
+      punishment.adminchat: true
   punishment.use:
     description: Open the punishment menu.
     default: false
@@ -101,6 +122,18 @@ permissions:
   punishment.notify:
     description: Receive staff notifications.
     default: false
+  punishment.staffchat:
+    description: Read and write staff chat.
+    default: false
+  punishment.adminchat:
+    description: Read and write admin chat.
+    default: false
+  punishment.reports:
+    description: View and handle player reports.
+    default: false
+  punishment.report:
+    description: Report players.
+    default: true
   punishment.exempt:
     description: Cannot be punished through the menu.
     default: false

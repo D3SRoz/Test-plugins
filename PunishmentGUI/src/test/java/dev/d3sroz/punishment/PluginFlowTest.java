@@ -135,38 +135,106 @@ class PluginFlowTest {
     }
 
     @Test
-    void reasonAddedInTheEditorSetsTheBanDuration() throws Exception {
+    void reasonFromTheEditorPunishesRepeatOffencesForLonger() throws Exception {
         PlayerMock target = server.addPlayer("Hacker");
         Path file = plugin.getDataFolder().toPath().resolve("reasons.yml");
         staff.performCommand("punisheditor");
         click("Ban reasons", ClickType.LEFT);
         click("Add reason", ClickType.LEFT);
-        chat("X-ray texture pack");
+        chat("X-ray");
+        click("Add duration", ClickType.LEFT);
         click("14 days", ClickType.LEFT);
-        awaitTitle("Edit ban reasons");
-        assertTrue(menuText().contains("X-ray texture pack\nDuration: 14 days"));
-
+        click("Add duration", ClickType.LEFT);
+        click("30 days", ClickType.LEFT);
+        awaitTitle("Durations for this reason");
         staff.performCommand("punisheditor reload"); // Proves it was saved, not just remembered.
-        staff.performCommand("punish Hacker");
-        click("Ban", ClickType.LEFT);
-        click("X-ray texture pack", ClickType.LEFT);
-        awaitTitle("Confirm ban");
-        assertTrue(menuText().contains("Duration: 14 days"));
-        click("Confirm", ClickType.LEFT);
+
+        banForXray("Duration: 14 days");
         await("target is kicked", () -> !target.isOnline());
+        banForXray("Duration: 30 days");
+        settle();
+        staff.performCommand("unban Hacker appealed"); // A lifted ban does not count, the replaced one does.
+        settle();
+        banForXray("Duration: 30 days");
 
         staff.performCommand("punisheditor");
         click("Ban reasons", ClickType.LEFT);
-        click("X-ray texture pack", ClickType.LEFT);
-        chat("X-ray");
-        awaitTitle("Edit ban reasons");
-        click("X-ray", ClickType.RIGHT);
-        click("Let staff choose", ClickType.LEFT);
-        awaitTitle("Edit ban reasons");
-        assertTrue(menuText().contains("X-ray\nDuration: Staff choose"));
         click("X-ray", ClickType.SHIFT_RIGHT);
         await("reason is removed", () -> !menuText().contains("X-ray"));
         assertFalse(Files.readString(file).contains("X-ray"));
+    }
+
+    private void banForXray(String expectedDuration) {
+        staff.performCommand("punish Hacker");
+        click("Ban", ClickType.LEFT);
+        click("X-ray", ClickType.LEFT);
+        awaitTitle("Confirm ban");
+        assertTrue(menuText().contains(expectedDuration), menuText());
+        click("Confirm", ClickType.LEFT);
+    }
+
+    @Test
+    void homeListsActiveBansAndLiftsThem() {
+        PlayerMock target = server.addPlayer("Griefer");
+        PlayerMock witness = server.addPlayer("Witness");
+        staff.performCommand("punish Griefer");
+        click("Ban", ClickType.LEFT);
+        click("Ban evasion", ClickType.LEFT);
+        click("Silent", ClickType.LEFT);
+        click("Confirm", ClickType.LEFT);
+        await("target is kicked", () -> !target.isOnline());
+        assertTrue(received(witness).contains("Griefer was banned (Permanent): Ban evasion"));
+
+        staff.performCommand("punish");
+        click("Active bans", ClickType.LEFT);
+        click("Griefer", ClickType.LEFT);
+        click("Lift this ban", ClickType.LEFT);
+        chat("mistake");
+        awaitTitle("Active bans");
+        assertTrue(menuText().contains("Nothing here"));
+    }
+
+    @Test
+    void privateChatsReachOnlyThoseAllowed() {
+        PlayerMock player = server.addPlayer("Player");
+        PlayerMock mod = server.addPlayer("Mod");
+        mod.addAttachment(plugin, "punishment.staff", true);
+
+        staff.performCommand("sc hello team");
+        staff.performCommand("ac bosses only");
+        assertTrue(received(mod).contains("[Staff] Staff: hello team"));
+        assertFalse(received(player).contains("hello team"));
+
+        mod.performCommand("staffchat");
+        assertTrue(chatAs(mod, "toggled secret").isCancelled());
+        String staffSaw = received(staff);
+        assertTrue(staffSaw.contains("[Staff] Mod: toggled secret"));
+        assertTrue(staffSaw.contains("[Admin] Staff: bosses only"));
+        assertFalse(received(player).contains("secret"));
+        mod.performCommand("staffchat");
+        assertFalse(chatAs(mod, "public again").isCancelled());
+
+        staff.performCommand("ac second");
+        assertFalse(received(mod).contains("second"));
+    }
+
+    @Test
+    void reportsReachStaffAndCanBeClosed() {
+        PlayerMock reporter = server.addPlayer("Reporter");
+        server.addPlayer("Suspect");
+        reporter.performCommand("report Suspect flying around");
+        await("staff are alerted", () -> received(staff).contains("Reporter reported Suspect: flying around"));
+        received(reporter);
+        reporter.performCommand("report Suspect again");
+        assertTrue(received(reporter).contains("Please wait"));
+
+        staff.performCommand("reports");
+        click("Suspect", ClickType.RIGHT);
+        await("report is closed", () -> menuText().contains("No open reports"));
+        assertTrue(received(reporter).contains("Staff reviewed your report about Suspect"));
+        reporter.performCommand("reports");
+        settle();
+        assertFalse(reporter.getOpenInventory().getTopInventory() instanceof Inventory);
     }
 
     @Test
@@ -186,11 +254,7 @@ class PluginFlowTest {
     void messagesMissingFromAnOlderFileUseTheDefaults() throws Exception {
         Files.writeString(plugin.getDataFolder().toPath().resolve("messages.yml"), "prefix: \"[Mine] \"\n");
         staff.performCommand("punisheditor reload");
-        String last = null;
-        for (Component next = staff.nextComponentMessage(); next != null; next = staff.nextComponentMessage()) {
-            last = text(next);
-        }
-        assertEquals("[Mine] Configuration reloaded.", last);
+        assertTrue(received(staff).endsWith("[Mine] Configuration reloaded.\n"));
     }
 
     @Test
@@ -309,6 +373,15 @@ class PluginFlowTest {
         } catch (UnknownHostException e) {
             throw new IllegalArgumentException(e);
         }
+    }
+
+    /** Everything sent to the player since the last call. */
+    private static String received(PlayerMock player) {
+        StringBuilder out = new StringBuilder();
+        for (Component next = player.nextComponentMessage(); next != null; next = player.nextComponentMessage()) {
+            out.append(text(next)).append('\n');
+        }
+        return out.toString();
     }
 
     private void settle() {

@@ -2,6 +2,7 @@ package dev.d3sroz.punishment.command;
 
 import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.model.PlayerRecord;
+import dev.d3sroz.punishment.service.TargetResolver;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;

@@ -5,6 +5,7 @@ import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.gui.Items;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.PagedMenu;
+import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.PunishmentDuration;
 import dev.d3sroz.punishment.model.PunishmentType;
 import dev.d3sroz.punishment.util.Permissions;
@@ -22,7 +23,7 @@ public final class DurationEditorMenu extends PagedMenu<PunishmentDuration> {
     private final PunishmentType type;
 
     public DurationEditorMenu(Player viewer, Menus menus, PunishmentType type) {
-        super(viewer, "Edit " + type.lowerName() + " durations");
+        super(viewer, Theme.EDITOR, "Edit " + type.lowerName() + " durations");
         this.menus = menus;
         this.type = type;
     }
@@ -49,6 +50,11 @@ public final class DurationEditorMenu extends PagedMenu<PunishmentDuration> {
                         input -> save(input, Optional.of(duration)), this::open);
             }
         };
+    }
+
+    @Override
+    protected String emptyText() {
+        return "No durations yet";
     }
 
     @Override

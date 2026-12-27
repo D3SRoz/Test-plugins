@@ -1,10 +1,14 @@
 package dev.d3sroz.punishment;
 
+import dev.d3sroz.punishment.chat.ChannelChat;
+import dev.d3sroz.punishment.chat.ChatChannel;
+import dev.d3sroz.punishment.command.ChannelCommand;
 import dev.d3sroz.punishment.command.EditorCommand;
 import dev.d3sroz.punishment.command.PlayerMenuCommand;
 import dev.d3sroz.punishment.command.ProofCommand;
+import dev.d3sroz.punishment.command.ReportCommand;
+import dev.d3sroz.punishment.command.ReportsCommand;
 import dev.d3sroz.punishment.command.RevokeCommand;
-import dev.d3sroz.punishment.command.TargetResolver;
 import dev.d3sroz.punishment.config.Configuration;
 import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.gui.MenuListener;
@@ -17,10 +21,13 @@ import dev.d3sroz.punishment.service.AddressHasher;
 import dev.d3sroz.punishment.service.AltService;
 import dev.d3sroz.punishment.service.ProofService;
 import dev.d3sroz.punishment.service.PunishmentService;
+import dev.d3sroz.punishment.service.ReportService;
 import dev.d3sroz.punishment.service.StaffNotifier;
+import dev.d3sroz.punishment.service.TargetResolver;
 import dev.d3sroz.punishment.storage.Database;
 import dev.d3sroz.punishment.storage.PlayerRepository;
 import dev.d3sroz.punishment.storage.PunishmentRepository;
+import dev.d3sroz.punishment.storage.ReportRepository;
 import dev.d3sroz.punishment.util.MainThread;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -59,22 +66,30 @@ public class PunishmentPlugin extends JavaPlugin {
         PunishmentService punishments = new PunishmentService(punishmentRepository, config, staff, mainThread);
         ProofService proof = new ProofService(punishmentRepository, config, mainThread);
         AltService alts = new AltService(playerRepository, hasher, config, staff, mainThread);
+        ReportService reports = new ReportService(new ReportRepository(database), config, mainThread);
+        ChannelChat channels = new ChannelChat(messages);
         ChatPrompts prompts = new ChatPrompts(this, messages, mainThread);
-        Menus menus = new Menus(config, punishmentRepository, punishments, proof, alts, prompts, mainThread);
+        TargetResolver targets = new TargetResolver(playerRepository, messages, mainThread);
+        Menus menus = new Menus(config, punishmentRepository, punishments, proof, alts, reports, prompts,
+                targets, mainThread);
 
-        listen(prompts);
+        listen(prompts); // Before the channels: a prompt answer is not a chat message.
+        listen(channels);
         listen(new MenuListener(mainThread));
         listen(new MuteListener(punishments, config));
-        listen(new LoginListener(punishmentRepository, playerRepository, punishments, alts, messages,
-                mainThread, getLogger()));
+        listen(new LoginListener(punishmentRepository, playerRepository, punishments, alts, reports,
+                messages, mainThread, getLogger()));
 
-        TargetResolver targets = new TargetResolver(playerRepository, messages, mainThread);
-        command("punish", new PlayerMenuCommand(targets, messages, menus::openPunish, menus::openPlayerList));
+        command("punish", new PlayerMenuCommand(targets, messages, menus::openPunish, menus::openHome));
         command("history", new PlayerMenuCommand(targets, messages, menus::openHistory, null));
         command("alts", new PlayerMenuCommand(targets, messages, menus::openAlts, null));
         command("proof", new ProofCommand(proof, messages));
         command("unban", new RevokeCommand(targets, punishments, PunishmentType.BAN));
         command("unmute", new RevokeCommand(targets, punishments, PunishmentType.MUTE));
+        command("staffchat", new ChannelCommand(channels, ChatChannel.STAFF));
+        command("adminchat", new ChannelCommand(channels, ChatChannel.ADMIN));
+        command("report", new ReportCommand(targets, reports, menus, messages));
+        command("reports", new ReportsCommand(menus, messages));
         command("punisheditor", new EditorCommand(menus, config));
 
         // Covers /reload, where players are already online.

@@ -57,7 +57,20 @@ public final class Database implements AutoCloseable {
             added_by       TEXT NOT NULL,
             added_at       INTEGER NOT NULL,
             UNIQUE (punishment_id, url)
-        )"""
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS reports (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            reporter_uuid  TEXT NOT NULL,
+            reporter_name  TEXT NOT NULL,
+            target_uuid    TEXT NOT NULL,
+            target_name    TEXT NOT NULL,
+            reason         TEXT NOT NULL,
+            created_at     INTEGER NOT NULL,
+            closed_at      INTEGER,
+            closed_by      TEXT
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_reports_open ON reports (closed_at)"
     };
 
     /** Database work that returns a value. */

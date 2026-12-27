@@ -8,10 +8,8 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.Nullable;
 
 /** The reasons offered in the menu, in the order they were added, stored in reasons.yml. Main thread only. */
 public final class ReasonPresets {
@@ -20,7 +18,8 @@ public final class ReasonPresets {
     private static final String OLD_CONFIG_SECTION = "reasons";
     private static final List<String> HEADER = List.of(
             "Edit these in game with /punisheditor. Hand edits need /punisheditor reload.",
-            "A ban or mute reason without a duration lets staff choose one from the list.");
+            "A ban or mute reason without a duration lets staff choose one from the list.",
+            "Use durations: [7d, 30d, permanent] to punish repeat offences for longer.");
 
     private final JavaPlugin plugin;
     private final PresetFile file;
@@ -44,7 +43,7 @@ public final class ReasonPresets {
                     plugin.getLogger().warning("Ignoring an entry without a reason in " + FILE_NAME);
                 } else {
                     String text = String.valueOf(entry.get("reason"));
-                    reasons.add(new PresetReason(text, readDuration(type, text, entry.get("duration"))));
+                    reasons.add(new PresetReason(text, readDurations(type, text, entry)));
                 }
             }
             presets.put(type, reasons);
@@ -55,9 +54,9 @@ public final class ReasonPresets {
         return List.copyOf(presets.get(type));
     }
 
-    public boolean contains(PunishmentType type, PresetReason reason) {
-        return presets.get(type).stream().anyMatch(other -> other.text().equalsIgnoreCase(reason.text())
-                && Objects.equals(other.duration(), reason.duration()));
+    /** Whether a reason with this text exists. Offences are counted by text, so it must be unique. */
+    public boolean contains(PunishmentType type, String text) {
+        return presets.get(type).stream().anyMatch(other -> other.text().equalsIgnoreCase(text));
     }
 
     /** Adds a reason. Returns false, changing nothing, if the file could not be saved. */
@@ -98,25 +97,33 @@ public final class ReasonPresets {
     private boolean save() {
         YamlConfiguration yaml = new YamlConfiguration();
         presets.forEach((type, reasons) -> yaml.set(type.name(), reasons.stream().map(reason -> {
-            Map<String, String> entry = new LinkedHashMap<>();
+            Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("reason", reason.text());
-            if (reason.duration() != null) {
-                entry.put("duration", reason.duration().toConfigString());
+            List<String> durations = reason.durations().stream().map(PunishmentDuration::toConfigString).toList();
+            if (durations.size() == 1) {
+                entry.put("duration", durations.getFirst());
+            } else if (durations.size() > 1) {
+                entry.put("durations", durations);
             }
             return entry;
         }).toList()));
         return file.write(yaml);
     }
 
-    private @Nullable PunishmentDuration readDuration(PunishmentType type, String reason, @Nullable Object value) {
-        if (value == null || !type.isTimed()) {
-            return null;
+    /** Accepts one "duration", or a list of "durations" for repeat offences. */
+    private List<PunishmentDuration> readDurations(PunishmentType type, String reason, Map<?, ?> entry) {
+        if (!type.isTimed()) {
+            return List.of();
         }
-        return PunishmentDuration.parse(value.toString()).orElseGet(() -> {
-            plugin.getLogger().warning("Invalid duration for \"" + reason + "\" in " + FILE_NAME + ": " + value
-                    + ". Staff will choose one instead.");
-            return null;
-        });
+        Object value = entry.get("durations") != null ? entry.get("durations") : entry.get("duration");
+        List<?> texts = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
+        List<PunishmentDuration> durations = new ArrayList<>();
+        for (Object text : texts) {
+            PunishmentDuration.parse(String.valueOf(text)).ifPresentOrElse(durations::add,
+                    () -> plugin.getLogger().warning("Ignoring invalid duration for \"" + reason + "\" in "
+                            + FILE_NAME + ": " + text));
+        }
+        return durations;
     }
 
     /** Version 1.0 kept plain reasons in config.yml. */
@@ -124,7 +131,7 @@ public final class ReasonPresets {
         for (PunishmentType type : PunishmentType.values()) {
             presets.put(type, new ArrayList<>(plugin.getConfig()
                     .getStringList(OLD_CONFIG_SECTION + "." + type.name()).stream()
-                    .map(text -> new PresetReason(text, null))
+                    .map(text -> new PresetReason(text, List.of()))
                     .toList()));
         }
         save();

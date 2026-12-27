@@ -11,6 +11,8 @@ public final class Permissions {
     public static final String REVOKE = "punishment.revoke";
     public static final String CUSTOM_DURATION = "punishment.custom-duration";
     public static final String EDITOR = "punishment.editor";
+    public static final String REPORT = "punishment.report";
+    public static final String REPORTS = "punishment.reports";
     public static final String NOTIFY = "punishment.notify";
     public static final String EXEMPT = "punishment.exempt";
 

@@ -12,7 +12,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -22,6 +25,9 @@ import org.jetbrains.annotations.Nullable;
 public final class PunishmentRepository {
 
     private static final String ACTIVE = "revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)";
+
+    private static final String REPLACED = "Replaced by a newer punishment";
+    private static final int LIST_LIMIT = 500;
 
     private final Database database;
 
@@ -44,7 +50,7 @@ public final class PunishmentRepository {
 
         return database.submitTransaction(conn -> {
             if (type.isTimed()) {
-                revokeActive(conn, targetId, type, issuer.name(), "Replaced by a newer punishment", now);
+                revokeActive(conn, targetId, type, issuer.name(), REPLACED, now);
             }
             long id = insert(conn, targetId, targetName, type, reason, issuer, now, expiresAt);
             for (String url : proofLinks) {
@@ -84,6 +90,47 @@ public final class PunishmentRepository {
                 statement.setString(1, targetId.toString());
                 return readAll(statement);
             }
+        });
+    }
+
+    /** Everyone currently banned or muted, newest first. */
+    public CompletableFuture<List<Punishment>> findAllActive(PunishmentType type) {
+        return database.submit(conn -> {
+            try (PreparedStatement statement = conn.prepareStatement(
+                    "SELECT * FROM punishments WHERE type = ? AND " + ACTIVE + " ORDER BY id DESC LIMIT ?")) {
+                statement.setString(1, type.name());
+                statement.setLong(2, Instant.now().toEpochMilli());
+                statement.setInt(3, LIST_LIMIT);
+                return readAll(statement);
+            }
+        });
+    }
+
+    /** The latest punishments of any type, newest first. */
+    public CompletableFuture<List<Punishment>> findRecent() {
+        return database.submit(conn -> {
+            try (PreparedStatement statement =
+                         conn.prepareStatement("SELECT * FROM punishments ORDER BY id DESC LIMIT ?")) {
+                statement.setInt(1, LIST_LIMIT);
+                return readAll(statement);
+            }
+        });
+    }
+
+    /**
+     * How often a player was punished for each reason. Punishments that staff lifted do not count,
+     * but ones replaced by a newer punishment do. Keys are lower case.
+     */
+    public CompletableFuture<Map<String, Integer>> countOffences(UUID targetId, PunishmentType type) {
+        return findHistory(targetId).thenApply(history -> {
+            Map<String, Integer> counts = new HashMap<>();
+            for (Punishment punishment : history) {
+                boolean stands = punishment.revokedAt() == null || REPLACED.equals(punishment.revokeReason());
+                if (punishment.type() == type && stands) {
+                    counts.merge(punishment.reason().toLowerCase(Locale.ROOT), 1, Integer::sum);
+                }
+            }
+            return counts;
         });
     }
 

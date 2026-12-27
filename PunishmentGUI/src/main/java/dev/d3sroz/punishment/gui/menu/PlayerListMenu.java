@@ -3,6 +3,7 @@ package dev.d3sroz.punishment.gui.menu;
 import dev.d3sroz.punishment.gui.Items;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.PagedMenu;
+import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.PlayerRecord;
 import dev.d3sroz.punishment.util.Permissions;
 import java.util.Comparator;
@@ -18,7 +19,7 @@ public final class PlayerListMenu extends PagedMenu<PlayerRecord> {
     private final Menus menus;
 
     public PlayerListMenu(Player viewer, Menus menus) {
-        super(viewer, "Punish: choose a player");
+        super(viewer, Theme.NEUTRAL, "Punish: choose a player");
         this.menus = menus;
     }
 
@@ -43,7 +44,14 @@ public final class PlayerListMenu extends PagedMenu<PlayerRecord> {
     }
 
     @Override
+    protected String emptyText() {
+        return "Nobody is online";
+    }
+
+    @Override
     protected void drawButtons() {
-        set(INFO_SLOT, Items.button(Material.OAK_SIGN, "Offline player?", Items.hint("Use /punish <name>")));
+        set(BACK_SLOT, Items.button(Material.ARROW, "Back"), click -> menus.openHome(viewer));
+        set(ACTION_SLOT, Items.button(Material.COMPASS, "Find a player", Items.hint("Type a name, online or not")),
+                click -> menus.searchPlayer(viewer));
     }
 }

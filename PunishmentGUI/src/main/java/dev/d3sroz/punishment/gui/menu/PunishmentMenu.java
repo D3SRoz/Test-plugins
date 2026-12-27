@@ -3,7 +3,7 @@ package dev.d3sroz.punishment.gui.menu;
 import dev.d3sroz.punishment.gui.Items;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.PagedMenu;
-import dev.d3sroz.punishment.model.PlayerRecord;
+import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.Proof;
 import dev.d3sroz.punishment.model.Punishment;
 import dev.d3sroz.punishment.util.Dates;
@@ -18,19 +18,17 @@ import org.bukkit.inventory.ItemStack;
 /** One punishment: its proof links, and buttons to add proof or lift it. */
 public final class PunishmentMenu extends PagedMenu<Proof> {
 
-    private static final int REVOKE_SLOT = 52;
-
     private final Menus menus;
-    private final PlayerRecord target;
     private final Punishment punishment;
     private final List<Proof> proof;
+    private final Runnable onBack;
 
-    public PunishmentMenu(Player viewer, Menus menus, PlayerRecord target, Punishment punishment, List<Proof> proof) {
-        super(viewer, HistoryMenu.title(punishment) + " proof");
+    public PunishmentMenu(Player viewer, Menus menus, Punishment punishment, List<Proof> proof, Runnable onBack) {
+        super(viewer, Theme.of(punishment.type()), PunishmentIcons.title(punishment) + " proof");
         this.menus = menus;
-        this.target = target;
         this.punishment = punishment;
         this.proof = proof;
+        this.onBack = onBack;
     }
 
     @Override
@@ -63,27 +61,28 @@ public final class PunishmentMenu extends PagedMenu<Proof> {
     }
 
     @Override
+    protected String emptyText() {
+        return "No proof yet";
+    }
+
+    @Override
     protected void drawButtons() {
-        set(BACK_SLOT, Items.button(Material.ARROW, "Back"), click -> menus.openHistory(viewer, target));
-        set(INFO_SLOT, Items.button(punishment.type().icon(), HistoryMenu.title(punishment),
-                HistoryMenu.describe(punishment)));
+        set(HEADER_SLOT, PunishmentIcons.icon(punishment, Items.field("Player", punishment.targetName())));
+        set(BACK_SLOT, Items.button(Material.ARROW, "Back"), click -> onBack.run());
         if (viewer.hasPermission(Permissions.PROOF_ADD)) {
             set(ACTION_SLOT, Items.button(Material.WRITABLE_BOOK, "Add proof link", Items.hint("Paste it in chat")),
                     click -> menus.prompts().ask(viewer, "prompt.proof",
                             input -> menus.proof().add(viewer, punishment.id(), input, this::reopen), this::open));
         }
         if (punishment.isActive() && viewer.hasPermission(Permissions.REVOKE)) {
-            set(REVOKE_SLOT, Items.button(Material.MILK_BUCKET, "Lift this " + punishment.type().lowerName(),
+            set(SECOND_ACTION_SLOT, Items.button(Material.LIME_DYE, "Lift this " + punishment.type().lowerName(),
                     Items.hint("Type the reason in chat")),
-                    click -> menus.prompts().ask(viewer, "prompt.reason", this::revoke, this::open));
+                    click -> menus.prompts().ask(viewer, "prompt.reason",
+                            reason -> menus.punishments().revoke(viewer, punishment, reason, onBack), this::open));
         }
     }
 
-    private void revoke(String reason) {
-        menus.punishments().revoke(viewer, punishment, reason, () -> menus.openHistory(viewer, target));
-    }
-
     private void reopen() {
-        menus.openPunishment(viewer, target, punishment);
+        menus.openPunishment(viewer, punishment, onBack);
     }
 }

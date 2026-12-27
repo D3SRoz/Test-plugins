@@ -11,6 +11,7 @@ import dev.d3sroz.punishment.storage.PunishmentRepository;
 import dev.d3sroz.punishment.util.Dates;
 import dev.d3sroz.punishment.util.MainThread;
 import dev.d3sroz.punishment.util.Permissions;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -75,9 +76,13 @@ public final class PunishmentService {
             return;
         }
 
+        boolean announced = draft.announced();
         String duration = draft.type().isTimed() ? draft.duration().toDisplayString() : "Instant";
         mainThread.whenDone(punishments.create(draft, Actor.of(issuer)), punishment -> {
             apply(punishment, duration);
+            if (announced) {
+                announce(punishment, duration);
+            }
             staff.notify(Permissions.NOTIFY, "staff.punished",
                     Messages.value("staff", punishment.issuerName()),
                     Messages.value("type", punishment.type().lowerName()),
@@ -180,6 +185,19 @@ public final class PunishmentService {
             case MUTE -> {
                 activeMutes.put(punishment.targetId(), punishment);
                 messages.send(target, "player.muted", details(punishment), Messages.value("duration", duration));
+            }
+        }
+    }
+
+    /** Tells players who will not already get the staff message. */
+    private void announce(Punishment punishment, String duration) {
+        Component text = messages.get("public." + punishment.type().name().toLowerCase(Locale.ROOT),
+                Messages.value("player", punishment.targetName()),
+                Messages.value("duration", duration),
+                Messages.value("reason", punishment.reason()));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!player.hasPermission(Permissions.NOTIFY)) {
+                player.sendMessage(text);
             }
         }
     }

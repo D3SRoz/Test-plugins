@@ -1,4 +1,4 @@
-package dev.d3sroz.punishment.command;
+package dev.d3sroz.punishment.service;
 
 import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.model.PlayerRecord;

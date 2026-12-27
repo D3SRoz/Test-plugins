@@ -4,29 +4,35 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 
 ## Install
 
-1. Put `PunishmentGUI-1.1.0.jar` in the server's `plugins` folder and restart.
+1. Put `PunishmentGUI-1.2.0.jar` in the server's `plugins` folder and restart.
 2. Give moderators `punishment.staff` and admins `punishment.admin`. Operators have both already.
 
 ## Commands
 
 | Command | What it does | Permission |
 | --- | --- | --- |
-| `/punish [player]` | Punishment menu, or a list of online players | `punishment.use` |
+| `/punish [player]` | A player's punishment page, or the home screen | `punishment.use` |
 | `/history <player>` | Past punishments and their proof | `punishment.history` |
 | `/alts <player>` | Linked accounts, without IPs | `punishment.alts` |
 | `/proof <id> <link>` | Add proof to an existing punishment | `punishment.proof.add` |
 | `/unban`, `/unmute <player> [reason]` | Lift a punishment | `punishment.revoke` |
+| `/report <player> [reason]` | Report a player to staff | `punishment.report` (everyone) |
+| `/reports` | View and close open reports | `punishment.reports` |
+| `/staffchat [message]`, `/sc` | Staff chat, or switch your chat to it | `punishment.staffchat` |
+| `/adminchat [message]`, `/ac` | Admin chat, or switch your chat to it | `punishment.adminchat` |
 | `/punisheditor` | Edit reasons and durations | `punishment.editor` |
 | `/punisheditor reload` | Reload the config files | `punishment.editor` |
 
-`punishment.staff` covers the four punishment types, history, alts, adding proof and notifications.
-`punishment.admin` adds lifting punishments, removing proof, one-off custom durations and the editor.
+`punishment.staff` covers the four punishment types, history, alts, adding proof, reports, staff chat
+and notifications.
+`punishment.admin` adds lifting punishments, removing proof, one-off custom durations, admin chat and
+the editor.
 Each type also has its own node (`punishment.ban`, `.mute`, `.kick`, `.warn`).
 Players with `punishment.exempt` cannot be punished; nobody has it by default.
 
 ## Files in `plugins/PunishmentGUI`
 
-- `config.yml`: proof rules (required types, allowed sites), commands blocked while muted.
+- `config.yml`: proof rules, which punishments are announced, muted commands, report reasons and cooldown.
 - `reasons.yml`, `durations.yml`: written by the in-game editor.
 - `messages.yml`: every chat message and kick screen.
 - `punishments.db`: the data (SQLite).
@@ -34,10 +40,19 @@ Players with `punishment.exempt` cannot be punished; nobody has it by default.
 
 ## Reasons and durations
 
-A ban or mute reason can carry a set duration, such as "Use of hacked client" for 30 days. Picking it
-in `/punish` goes straight to the confirm screen. If a reason has no set duration, or staff type a
-custom one, they choose from the duration list next. If `config.yml` has a `reasons` section from
-version 1.0, it is copied into `reasons.yml` once and not used after that.
+A ban or mute reason can have one set duration, or several for repeat offences: "Griefing" could be
+7 days, then 30 days, then permanent. `/punish` picks the right one from the player's record. A
+punishment that staff lifted does not count. Offences are matched by the reason's text, so rewording a
+reason starts its count again. If a reason has no set duration, or staff type a custom one, they
+choose from the duration list next.
+
+If `config.yml` has a `reasons` section from version 1.0, it is copied into `reasons.yml` once and not
+used after that.
+
+## Reports and staff chat
+
+Staff with `punishment.reports` get a clickable alert for each report, and a reminder when they join.
+They are never told about reports against themselves. Staff and admin chat also show in the console.
 
 ## How alt checking protects IPs
 
@@ -57,12 +72,13 @@ This plugin cannot hide IPs that other places show, such as the server console o
 
 | Package | Contents |
 | --- | --- |
+| `chat` | Staff and admin chat |
 | `command` | Command handlers |
 | `config` | The YAML files, including the reason and duration lists |
 | `gui`, `gui.menu` | Menu framework, and one class per screen |
 | `listener` | Login and mute enforcement |
 | `model` | Plain data types |
 | `prompt` | Typed answers in chat |
-| `service` | Rules: punishing, proof, alts, address fingerprints |
+| `service` | Rules: punishing, proof, reports, alts, address fingerprints |
 | `storage` | Database access |
 | `util` | Small shared helpers |

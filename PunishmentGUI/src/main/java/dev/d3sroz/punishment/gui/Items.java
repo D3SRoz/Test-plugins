@@ -32,6 +32,26 @@ public final class Items {
         return item;
     }
 
+    /** A button whose name uses the menu's accent color. */
+    public static ItemStack button(Material material, Theme theme, String name, List<Component> lore) {
+        ItemStack item = button(material, name, lore);
+        item.editMeta(meta -> meta.displayName(plain(name, theme.accent())));
+        return item;
+    }
+
+    /** Makes an icon shimmer, to mark something that is active. */
+    public static ItemStack glowing(ItemStack item) {
+        item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return item;
+    }
+
+    /** A decorative pane with no tooltip. */
+    static ItemStack filler(Material material) {
+        ItemStack item = new ItemStack(material);
+        item.editMeta(meta -> meta.setHideTooltip(true));
+        return item;
+    }
+
     public static ItemStack head(UUID uuid, String name, List<Component> lore) {
         ItemStack item = button(Material.PLAYER_HEAD, name, lore);
         item.editMeta(SkullMeta.class, meta -> meta.setOwningPlayer(Bukkit.getOfflinePlayer(uuid)));

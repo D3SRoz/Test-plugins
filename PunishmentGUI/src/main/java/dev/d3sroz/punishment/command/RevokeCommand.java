@@ -2,6 +2,7 @@ package dev.d3sroz.punishment.command;
 
 import dev.d3sroz.punishment.model.PunishmentType;
 import dev.d3sroz.punishment.service.PunishmentService;
+import dev.d3sroz.punishment.service.TargetResolver;
 import java.util.Arrays;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;

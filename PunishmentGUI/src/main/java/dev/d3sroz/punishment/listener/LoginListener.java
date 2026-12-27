@@ -5,6 +5,7 @@ import dev.d3sroz.punishment.model.Punishment;
 import dev.d3sroz.punishment.model.PunishmentType;
 import dev.d3sroz.punishment.service.AltService;
 import dev.d3sroz.punishment.service.PunishmentService;
+import dev.d3sroz.punishment.service.ReportService;
 import dev.d3sroz.punishment.storage.PlayerRepository;
 import dev.d3sroz.punishment.storage.PunishmentRepository;
 import dev.d3sroz.punishment.util.MainThread;
@@ -30,16 +31,18 @@ public final class LoginListener implements Listener {
     private final PlayerRepository players;
     private final PunishmentService service;
     private final AltService alts;
+    private final ReportService reports;
     private final Messages messages;
     private final MainThread mainThread;
     private final Logger logger;
 
     public LoginListener(PunishmentRepository punishments, PlayerRepository players, PunishmentService service,
-                         AltService alts, Messages messages, MainThread mainThread, Logger logger) {
+                         AltService alts, ReportService reports, Messages messages, MainThread mainThread, Logger logger) {
         this.punishments = punishments;
         this.players = players;
         this.service = service;
         this.alts = alts;
+        this.reports = reports;
         this.messages = messages;
         this.mainThread = mainThread;
         this.logger = logger;
@@ -76,6 +79,7 @@ public final class LoginListener implements Listener {
                 players.setExempt(player.getUniqueId(), player.hasPermission(Permissions.EXEMPT)));
         service.refresh(player);
         alts.warnAboutBannedAlts(player);
+        reports.remind(player);
     }
 
     @EventHandler

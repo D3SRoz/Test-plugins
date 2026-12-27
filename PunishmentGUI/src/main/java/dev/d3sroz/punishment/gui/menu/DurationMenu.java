@@ -3,6 +3,7 @@ package dev.d3sroz.punishment.gui.menu;
 import dev.d3sroz.punishment.gui.Items;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.PagedMenu;
+import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.PunishmentDuration;
 import dev.d3sroz.punishment.model.PunishmentType;
 import java.util.List;
@@ -12,7 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /** Pick a duration from the list, or type one. Used when punishing and when editing reasons. */
-public class DurationMenu extends PagedMenu<PunishmentDuration> {
+public final class DurationMenu extends PagedMenu<PunishmentDuration> {
 
     private final Menus menus;
     private final PunishmentType type;
@@ -22,7 +23,7 @@ public class DurationMenu extends PagedMenu<PunishmentDuration> {
 
     public DurationMenu(Player viewer, Menus menus, PunishmentType type, String title, boolean allowCustom,
                         Consumer<PunishmentDuration> onPick, Runnable onBack) {
-        super(viewer, title);
+        super(viewer, Theme.of(type), title);
         this.menus = menus;
         this.type = type;
         this.allowCustom = allowCustom;
@@ -37,12 +38,18 @@ public class DurationMenu extends PagedMenu<PunishmentDuration> {
 
     @Override
     protected ItemStack icon(PunishmentDuration duration) {
-        return Items.button(duration.isPermanent() ? Material.BEDROCK : Material.CLOCK, duration.toDisplayString());
+        return Items.button(duration.isPermanent() ? Material.BEDROCK : Material.CLOCK, theme,
+                duration.toDisplayString(), List.of());
     }
 
     @Override
     protected ClickAction onClick(PunishmentDuration duration) {
         return click -> onPick.accept(duration);
+    }
+
+    @Override
+    protected String emptyText() {
+        return "No durations yet";
     }
 
     @Override
