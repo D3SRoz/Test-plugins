@@ -17,6 +17,11 @@ commands:
     usage: /history <player>
     permission: punishment.history
     aliases: [punishhistory]
+  staffhist:
+    description: Show the punishments a staff member issued.
+    usage: /staffhist <player>
+    permission: punishment.staffhistory
+    aliases: [staffhistory]
   alts:
     description: Show accounts that share a connection with a player. Never shows IPs.
     usage: /alts <player>
@@ -83,6 +88,7 @@ permissions:
       punishment.custom-duration: true
       punishment.editor: true
       punishment.adminchat: true
+      punishment.staffhistory: true
   punishment.use:
     description: Open the punishment menu.
     default: false
@@ -100,6 +106,9 @@ permissions:
     default: false
   punishment.history:
     description: View punishment history and proof.
+    default: false
+  punishment.staffhistory:
+    description: View the punishments a staff member issued.
     default: false
   punishment.alts:
     description: View linked accounts (IPs are never shown).

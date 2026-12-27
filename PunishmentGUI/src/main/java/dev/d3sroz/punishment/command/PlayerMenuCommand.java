@@ -13,7 +13,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Opens a menu about a named player. Shared by /punish, /history and /alts. */
+/** Opens a menu about a named player. Shared by /punish, /history, /staffhist and /alts. */
 public final class PlayerMenuCommand implements TabExecutor {
 
     private final TargetResolver targets;

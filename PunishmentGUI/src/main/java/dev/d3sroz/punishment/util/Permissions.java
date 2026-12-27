@@ -5,6 +5,7 @@ public final class Permissions {
 
     public static final String USE = "punishment.use";
     public static final String HISTORY = "punishment.history";
+    public static final String STAFF_HISTORY = "punishment.staffhistory";
     public static final String ALTS = "punishment.alts";
     public static final String PROOF_ADD = "punishment.proof.add";
     public static final String PROOF_REMOVE = "punishment.proof.remove";

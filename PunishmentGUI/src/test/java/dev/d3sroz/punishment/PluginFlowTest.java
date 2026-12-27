@@ -185,7 +185,16 @@ class PluginFlowTest {
         await("target is kicked", () -> !target.isOnline());
         assertTrue(received(witness).contains("Griefer was banned (Permanent): Ban evasion"));
 
+        staff.performCommand("staffhist Witness");
+        awaitTitle("Issued by Witness");
+        assertFalse(menuText().contains("Griefer"));
+        staff.performCommand("staffhist Staff");
+        awaitTitle("Issued by Staff");
+        assertTrue(menuText().contains("Griefer"));
+
         staff.performCommand("punish");
+        awaitTitle("Punishments");
+        assertFalse(menuText().contains("Reports") || menuText().contains("Recent"));
         click("Active bans", ClickType.LEFT);
         click("Griefer", ClickType.LEFT);
         click("Lift this ban", ClickType.LEFT);
@@ -282,7 +291,7 @@ class PluginFlowTest {
     @Test
     void playersWithoutPermissionGetNothing() {
         PlayerMock nobody = server.addPlayer("Nobody");
-        for (String command : new String[] {"punish Staff", "alts Staff", "history Staff", "punisheditor"}) {
+        for (String command : new String[] {"punish Staff", "alts Staff", "history Staff", "staffhist Staff", "punisheditor"}) {
             nobody.performCommand(command);
         }
         settle();

@@ -4,7 +4,7 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 
 ## Install
 
-1. Put `PunishmentGUI-1.2.0.jar` in the server's `plugins` folder and restart.
+1. Put `PunishmentGUI-1.2.1.jar` in the server's `plugins` folder and restart.
 2. Give moderators `punishment.staff` and admins `punishment.admin`. Operators have both already.
 
 ## Commands
@@ -13,6 +13,7 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 | --- | --- | --- |
 | `/punish [player]` | A player's punishment page, or the home screen | `punishment.use` |
 | `/history <player>` | Past punishments and their proof | `punishment.history` |
+| `/staffhist <player>` | Punishments that staff member issued | `punishment.staffhistory` |
 | `/alts <player>` | Linked accounts, without IPs | `punishment.alts` |
 | `/proof <id> <link>` | Add proof to an existing punishment | `punishment.proof.add` |
 | `/unban`, `/unmute <player> [reason]` | Lift a punishment | `punishment.revoke` |
@@ -25,8 +26,8 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 
 `punishment.staff` covers the four punishment types, history, alts, adding proof, reports, staff chat
 and notifications.
-`punishment.admin` adds lifting punishments, removing proof, one-off custom durations, admin chat and
-the editor.
+`punishment.admin` adds lifting punishments, removing proof, one-off custom durations, admin chat,
+staff history and the editor.
 Each type also has its own node (`punishment.ban`, `.mute`, `.kick`, `.warn`).
 Players with `punishment.exempt` cannot be punished; nobody has it by default.
 

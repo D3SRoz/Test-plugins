@@ -49,6 +49,7 @@ public final class Database implements AutoCloseable {
             revoke_reason  TEXT
         )""",
         "CREATE INDEX IF NOT EXISTS idx_punishments_target ON punishments (target_uuid, type)",
+        "CREATE INDEX IF NOT EXISTS idx_punishments_issuer ON punishments (issuer_uuid)",
         """
         CREATE TABLE IF NOT EXISTS proofs (
             id             INTEGER PRIMARY KEY AUTOINCREMENT,

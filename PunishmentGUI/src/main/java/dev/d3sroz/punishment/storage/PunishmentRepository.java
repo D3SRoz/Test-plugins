@@ -106,12 +106,13 @@ public final class PunishmentRepository {
         });
     }
 
-    /** The latest punishments of any type, newest first. */
-    public CompletableFuture<List<Punishment>> findRecent() {
+    /** What one staff member issued, newest first. */
+    public CompletableFuture<List<Punishment>> findIssuedBy(UUID issuerId) {
         return database.submit(conn -> {
-            try (PreparedStatement statement =
-                         conn.prepareStatement("SELECT * FROM punishments ORDER BY id DESC LIMIT ?")) {
-                statement.setInt(1, LIST_LIMIT);
+            try (PreparedStatement statement = conn.prepareStatement(
+                    "SELECT * FROM punishments WHERE issuer_uuid = ? ORDER BY id DESC LIMIT ?")) {
+                statement.setString(1, issuerId.toString());
+                statement.setInt(2, LIST_LIMIT);
                 return readAll(statement);
             }
         });

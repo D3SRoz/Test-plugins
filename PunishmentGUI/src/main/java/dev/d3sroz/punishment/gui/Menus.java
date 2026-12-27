@@ -69,7 +69,7 @@ public final class Menus {
 
     public void openHome(Player viewer) {
         if (allowed(viewer, Permissions.USE)) {
-            load(viewer, reports.findOpen(viewer), open -> new HomeMenu(viewer, this, open.size()).open());
+            new HomeMenu(viewer, this).open();
         }
     }
 
@@ -137,14 +137,17 @@ public final class Menus {
     public void openActive(Player viewer, PunishmentType type) {
         if (allowed(viewer, Permissions.HISTORY)) {
             load(viewer, repository.findAllActive(type), active -> new PunishmentListMenu(viewer, this, Theme.of(type),
-                    "Active " + type.lowerName() + "s", active, () -> openActive(viewer, type)).open());
+                    "Active " + type.lowerName() + "s", active,
+                    () -> openActive(viewer, type), () -> openHome(viewer)).open());
         }
     }
 
-    public void openRecent(Player viewer) {
-        if (allowed(viewer, Permissions.HISTORY)) {
-            load(viewer, repository.findRecent(), recent -> new PunishmentListMenu(viewer, this, Theme.NEUTRAL,
-                    "Recent punishments", recent, () -> openRecent(viewer)).open());
+    /** Every punishment a staff member issued. */
+    public void openStaffHistory(Player viewer, PlayerRecord staff) {
+        if (allowed(viewer, Permissions.STAFF_HISTORY)) {
+            load(viewer, repository.findIssuedBy(staff.uuid()), issued -> new PunishmentListMenu(viewer, this,
+                    Theme.NEUTRAL, "Issued by " + staff.name(), issued,
+                    () -> openStaffHistory(viewer, staff), null).open());
         }
     }
 

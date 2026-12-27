@@ -58,7 +58,6 @@ public final class ReportsMenu extends PagedMenu<Report> {
 
     @Override
     protected void drawButtons() {
-        set(BACK_SLOT, Items.button(Material.ARROW, "Back"), click -> menus.openHome(viewer));
         set(INFO_SLOT, Items.button(Material.BOOK, "Open: " + reports.size()));
     }
 }

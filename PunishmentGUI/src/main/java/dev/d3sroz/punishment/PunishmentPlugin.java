@@ -82,6 +82,7 @@ public class PunishmentPlugin extends JavaPlugin {
 
         command("punish", new PlayerMenuCommand(targets, messages, menus::openPunish, menus::openHome));
         command("history", new PlayerMenuCommand(targets, messages, menus::openHistory, null));
+        command("staffhist", new PlayerMenuCommand(targets, messages, menus::openStaffHistory, null));
         command("alts", new PlayerMenuCommand(targets, messages, menus::openAlts, null));
         command("proof", new ProofCommand(proof, messages));
         command("unban", new RevokeCommand(targets, punishments, PunishmentType.BAN));
