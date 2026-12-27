@@ -1,0 +1,4 @@
+# Edit these in game with /punisheditor. Hand edits need /punisheditor reload.
+# Units: s, m, h, d, w, mo (30 days), y (365 days), or "permanent".
+BAN: [1d, 3d, 7d, 14d, 30d, 90d, permanent]
+MUTE: [10m, 30m, 1h, 6h, 1d, 7d, 30d, permanent]

@@ -1,0 +1,26 @@
+# Edit these in game with /punisheditor. Hand edits need /punisheditor reload.
+# A ban or mute reason without a duration lets staff choose one from the list.
+BAN:
+- reason: Use of hacked client
+  duration: 30d
+- reason: Griefing
+  duration: 7d
+- reason: Ban evasion
+  duration: permanent
+- reason: Exploiting
+MUTE:
+- reason: Spam
+  duration: 1h
+- reason: Toxicity
+  duration: 1d
+- reason: Hate speech
+  duration: 7d
+- reason: Advertising
+KICK:
+- reason: AFK
+- reason: Disruptive behaviour
+- reason: Inappropriate name or skin
+WARN:
+- reason: Spam
+- reason: Toxicity
+- reason: Minor rule break

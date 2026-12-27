@@ -1,0 +1,106 @@
+name: PunishmentGUI
+version: '${project.version}'
+main: dev.d3sroz.punishment.PunishmentPlugin
+api-version: '1.21'
+description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker.
+author: D3SRoz
+# Loading first gives this plugin /unban, /unmute and /alts when Essentials is installed.
+loadbefore: [Essentials]
+
+commands:
+  punish:
+    description: Open the punishment menu for a player.
+    usage: /punish [player]
+    permission: punishment.use
+  history:
+    description: Open a player's punishment history.
+    usage: /history <player>
+    permission: punishment.history
+    aliases: [punishhistory]
+  alts:
+    description: Show accounts that share a connection with a player. Never shows IPs.
+    usage: /alts <player>
+    permission: punishment.alts
+  proof:
+    description: Attach a proof link to a punishment.
+    usage: /proof <punishment id> <link>
+    permission: punishment.proof.add
+  unban:
+    description: Lift a player's active ban.
+    usage: /unban <player> [reason]
+    permission: punishment.revoke
+  unmute:
+    description: Lift a player's active mute.
+    usage: /unmute <player> [reason]
+    permission: punishment.revoke
+  punisheditor:
+    description: Edit punishment reasons and durations in game.
+    usage: /punisheditor [reload]
+    permission: punishment.editor
+    aliases: [pedit]
+
+permissions:
+  punishment.staff:
+    description: Everyday staff bundle.
+    default: op
+    children:
+      punishment.use: true
+      punishment.ban: true
+      punishment.mute: true
+      punishment.kick: true
+      punishment.warn: true
+      punishment.history: true
+      punishment.alts: true
+      punishment.proof.add: true
+      punishment.notify: true
+  punishment.admin:
+    description: Everything, including the in-game editor.
+    default: op
+    children:
+      punishment.staff: true
+      punishment.revoke: true
+      punishment.proof.remove: true
+      punishment.custom-duration: true
+      punishment.editor: true
+  punishment.use:
+    description: Open the punishment menu.
+    default: false
+  punishment.ban:
+    description: Ban players.
+    default: false
+  punishment.mute:
+    description: Mute players.
+    default: false
+  punishment.kick:
+    description: Kick players.
+    default: false
+  punishment.warn:
+    description: Warn players.
+    default: false
+  punishment.history:
+    description: View punishment history and proof.
+    default: false
+  punishment.alts:
+    description: View linked accounts (IPs are never shown).
+    default: false
+  punishment.proof.add:
+    description: Attach proof links.
+    default: false
+  punishment.proof.remove:
+    description: Remove proof links.
+    default: false
+  punishment.revoke:
+    description: Lift bans and mutes.
+    default: false
+  punishment.custom-duration:
+    description: Type a one-off duration that is not on the list.
+    default: false
+  punishment.editor:
+    description: Use the in-game editor and reload the config.
+    default: false
+  punishment.notify:
+    description: Receive staff notifications.
+    default: false
+  punishment.exempt:
+    description: Cannot be punished through the menu.
+    default: false

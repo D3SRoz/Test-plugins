@@ -1,0 +1,17 @@
+proof:
+  # Punishment types that cannot be issued without at least one proof link, e.g. [BAN]
+  required-for: []
+  # Only accept links from these sites (subdomains included). Empty means any site.
+  # Example: [imgur.com, youtube.com, youtu.be, medal.tv, streamable.com]
+  allowed-hosts: []
+
+mute:
+  # Commands a muted player cannot use.
+  blocked-commands: [msg, tell, w, whisper, m, r, reply, me, say, teammsg, tm]
+
+alts:
+  # Tell staff when someone joins on the same connection as a banned account.
+  notify-on-join: true
+  # Skip local/private addresses. Keep this on: behind a proxy without IP forwarding,
+  # every player would otherwise look like an alt of everyone else.
+  ignore-local-addresses: true

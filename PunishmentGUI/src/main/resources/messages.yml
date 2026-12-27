@@ -1,0 +1,53 @@
+# MiniMessage format: https://docs.papermc.io/adventure/minimessage/format/
+prefix: "<dark_gray>[<red>Punish<dark_gray>] "
+
+screen:
+  ban: "<red><bold>You are banned from this server</bold></red>\n\n<gray>Reason: <white><reason>\n<gray>Expires: <white><expires>\n<gray>Ban ID: <white>#<id>"
+  kick: "<red><bold>You were kicked</bold></red>\n\n<gray>Reason: <white><reason>"
+  login-error: "<red>Your account could not be checked right now. Please try again shortly."
+
+player:
+  muted: "<red>You have been muted for <white><duration></white>. Reason: <white><reason>"
+  mute-reminder: "<red>You are muted. Expires: <white><expires></white>. Reason: <white><reason>"
+  warned: "<yellow><bold>Warning:</bold> <white><reason>"
+  unmuted: "<green>You are no longer muted."
+
+staff:
+  punished: "<gray><white><staff></white> issued a <red><type></red> to <white><player></white> (<duration>): <white><reason></white> <dark_gray>#<id>"
+  revoked: "<gray><white><staff></white> lifted the <type> on <white><player></white> <dark_gray>#<id>"
+  alt-of-banned: "<yellow><player> <gray>shares a connection with banned account(s): <red><alts>"
+
+error:
+  no-permission: "<red>You do not have permission to do that."
+  players-only: "<red>Only players can use this menu."
+  player-not-found: "<red><player> has never joined this server."
+  self: "<red>You cannot punish yourself."
+  exempt: "<red><player> cannot be punished."
+  not-online: "<red><player> must be online for that."
+  proof-required: "<red>This punishment needs a proof link before you can issue it."
+  bad-proof: "<red>That link was not accepted. Use a full http(s) link<sites>."
+  bad-duration: "<red>That is not a valid duration. Examples: 30m, 1d12h, 2w, permanent."
+  duplicate-duration: "<red><duration> is already on the list."
+  duplicate-reason: "<red>That reason is already on the list with the same duration."
+  reason-too-long: "<red>Keep the reason under <max> characters."
+  save-failed: "<red>Could not save that change. Check the console."
+  punishment-not-found: "<red>There is no punishment with that ID."
+  not-active: "<red><player> has no active <type>."
+  internal: "<red>Something went wrong. Check the console."
+
+prompt:
+  reason: "<yellow>Type the reason in chat, or <white>cancel</white>."
+  proof: "<yellow>Paste a proof link in chat, or type <white>cancel</white>."
+  duration: "<yellow>Type a duration in chat (30m, 1d12h, 2w, permanent), or <white>cancel</white>."
+  cancelled: "<gray>Cancelled."
+  timeout: "<gray>Input timed out."
+
+info:
+  proof-added: "<green>Proof added to punishment #<id>."
+  proof-removed: "<green>Proof removed."
+  proof-link: "<gray>Proof (click to open): <aqua><link>"
+  duration-saved: "<green><duration> saved to the <type> list."
+  duration-removed: "<green><duration> removed from the <type> list."
+  reason-saved: "<green>\"<reason>\" saved to the <type> reasons."
+  reason-removed: "<green>\"<reason>\" removed from the <type> reasons."
+  reloaded: "<green>Configuration reloaded."
