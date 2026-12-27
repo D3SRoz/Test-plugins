@@ -4,6 +4,7 @@ import dev.d3sroz.punishment.config.Configuration;
 import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.model.Actor;
 import dev.d3sroz.punishment.model.PlayerRecord;
+import dev.d3sroz.punishment.model.PresetReason;
 import dev.d3sroz.punishment.model.Punishment;
 import dev.d3sroz.punishment.model.PunishmentDraft;
 import dev.d3sroz.punishment.model.PunishmentType;
@@ -44,8 +45,8 @@ public final class PunishmentService {
     }
 
     /** Checks whether staff may punish this player, telling them why if not. */
-    public boolean canPunish(Player issuer, PlayerRecord target) {
-        if (issuer.getUniqueId().equals(target.uuid())) {
+    public boolean canPunish(CommandSender issuer, PlayerRecord target) {
+        if (issuer instanceof Player player && player.getUniqueId().equals(target.uuid())) {
             messages.send(issuer, "error.self");
             return false;
         }
@@ -59,7 +60,7 @@ public final class PunishmentService {
     }
 
     /** Saves and applies a finished draft. Everything is checked again, as menus can be open for a while. */
-    public void issue(Player issuer, PunishmentDraft draft) {
+    public void issue(CommandSender issuer, PunishmentDraft draft) {
         if (!issuer.hasPermission(draft.type().permission())) {
             messages.send(issuer, "error.no-permission");
             return;
@@ -83,13 +84,24 @@ public final class PunishmentService {
             if (announced) {
                 announce(punishment, duration);
             }
-            staff.notify(Permissions.NOTIFY, "staff.punished",
+            Component notice = messages.get("staff.punished",
                     Messages.value("staff", punishment.issuerName()),
                     Messages.value("type", punishment.type().lowerName()),
                     Messages.value("player", punishment.targetName()),
                     Messages.value("duration", duration),
                     Messages.value("reason", punishment.reason()),
                     Messages.value("id", punishment.id()));
+            Component tag = announced ? Component.empty() : messages.get("staff.silent-tag");
+            staff.notify(Permissions.NOTIFY, messages.get("prefix").append(tag).append(notice));
+        }, () -> messages.send(issuer, "error.internal"));
+    }
+
+    /** Issues a draft for as long as its reason says, counting the player's earlier offences. */
+    public void issueWithPresetDuration(CommandSender issuer, PunishmentDraft draft, PresetReason reason) {
+        mainThread.whenDone(punishments.countOffences(draft.target().uuid(), draft.type()), offences -> {
+            int earlier = offences.getOrDefault(reason.text().toLowerCase(Locale.ROOT), 0);
+            draft.duration(reason.durationAfter(earlier));
+            issue(issuer, draft);
         }, () -> messages.send(issuer, "error.internal"));
     }
 

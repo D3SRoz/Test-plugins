@@ -4,6 +4,7 @@ import dev.d3sroz.punishment.chat.ChannelChat;
 import dev.d3sroz.punishment.chat.ChatChannel;
 import dev.d3sroz.punishment.command.ChannelCommand;
 import dev.d3sroz.punishment.command.EditorCommand;
+import dev.d3sroz.punishment.command.IssueCommand;
 import dev.d3sroz.punishment.command.PlayerMenuCommand;
 import dev.d3sroz.punishment.command.ProofCommand;
 import dev.d3sroz.punishment.command.ReportCommand;
@@ -13,6 +14,7 @@ import dev.d3sroz.punishment.config.Configuration;
 import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.gui.MenuListener;
 import dev.d3sroz.punishment.gui.Menus;
+import dev.d3sroz.punishment.listener.EssentialsOverride;
 import dev.d3sroz.punishment.listener.LoginListener;
 import dev.d3sroz.punishment.listener.MuteListener;
 import dev.d3sroz.punishment.model.PunishmentType;
@@ -76,15 +78,23 @@ public class PunishmentPlugin extends JavaPlugin {
         listen(prompts); // Before the channels: a prompt answer is not a chat message.
         listen(channels);
         listen(new MenuListener(mainThread));
+        listen(new EssentialsOverride(config, getLogger()));
         listen(new MuteListener(punishments, config));
         listen(new LoginListener(punishmentRepository, playerRepository, punishments, alts, reports,
                 messages, mainThread, getLogger()));
 
-        command("punish", new PlayerMenuCommand(targets, messages, menus::openPunish, menus::openHome));
-        command("history", new PlayerMenuCommand(targets, messages, menus::openHistory, null));
-        command("staffhist", new PlayerMenuCommand(targets, messages, menus::openStaffHistory, null));
-        command("alts", new PlayerMenuCommand(targets, messages, menus::openAlts, null));
+        command("punish", new PlayerMenuCommand(targets, messages, menus::openPunish));
+        command("history", new PlayerMenuCommand(targets, messages, menus::openHistory));
+        command("staffhist", new PlayerMenuCommand(targets, messages, menus::openStaffHistory));
+        command("alts", new PlayerMenuCommand(targets, messages, menus::openAlts));
         command("proof", new ProofCommand(proof, messages));
+        issueCommand("ban", PunishmentType.BAN, false, targets, punishments, proof, config);
+        issueCommand("tempban", PunishmentType.BAN, true, targets, punishments, proof, config);
+        issueCommand("mute", PunishmentType.MUTE, false, targets, punishments, proof, config);
+        issueCommand("tempmute", PunishmentType.MUTE, true, targets, punishments, proof, config);
+        issueCommand("kick", PunishmentType.KICK, false, targets, punishments, proof, config);
+        issueCommand("warn", PunishmentType.WARN, false, targets, punishments, proof, config);
+        command("pardon", new RevokeCommand(targets, punishments, PunishmentType.BAN));
         command("unban", new RevokeCommand(targets, punishments, PunishmentType.BAN));
         command("unmute", new RevokeCommand(targets, punishments, PunishmentType.MUTE));
         command("staffchat", new ChannelCommand(channels, ChatChannel.STAFF));
@@ -111,6 +121,11 @@ public class PunishmentPlugin extends JavaPlugin {
 
     private void listen(Listener listener) {
         getServer().getPluginManager().registerEvents(listener, this);
+    }
+
+    private void issueCommand(String name, PunishmentType type, boolean durationRequired, TargetResolver targets,
+                              PunishmentService punishments, ProofService proof, Configuration config) {
+        command(name, new IssueCommand(targets, punishments, proof, config, type, durationRequired));
     }
 
     private void command(String name, CommandExecutor executor) {

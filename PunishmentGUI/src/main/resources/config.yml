@@ -26,3 +26,8 @@ alts:
   # Skip local/private addresses. Keep this on: behind a proxy without IP forwarding,
   # every player would otherwise look like an alt of everyone else.
   ignore-local-addresses: true
+
+essentials:
+  # Turn off /ban, /mute, /kick and the IP bans from Essentials, so every punishment goes through
+  # this plugin. Needs a restart.
+  disable-punishments: true

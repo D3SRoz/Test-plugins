@@ -174,7 +174,7 @@ class PluginFlowTest {
     }
 
     @Test
-    void homeListsActiveBansAndLiftsThem() {
+    void staffHistoryListsWhatWasIssuedAndCanLiftIt() {
         PlayerMock target = server.addPlayer("Griefer");
         PlayerMock witness = server.addPlayer("Witness");
         staff.performCommand("punish Griefer");
@@ -192,15 +192,41 @@ class PluginFlowTest {
         awaitTitle("Issued by Staff");
         assertTrue(menuText().contains("Griefer"));
 
-        staff.performCommand("punish");
-        awaitTitle("Punishments");
-        assertFalse(menuText().contains("Reports") || menuText().contains("Recent"));
-        click("Active bans", ClickType.LEFT);
         click("Griefer", ClickType.LEFT);
         click("Lift this ban", ClickType.LEFT);
         chat("mistake");
-        awaitTitle("Active bans");
-        assertTrue(menuText().contains("Nothing here"));
+        awaitTitle("Issued by Staff");
+        assertTrue(menuText().contains("Status: Lifted"));
+    }
+
+    @Test
+    void typedCommandsAreSilentAndFollowTheSameRules() {
+        PlayerMock target = server.addPlayer("Griefer");
+        PlayerMock witness = server.addPlayer("Witness");
+        PlayerMock mod = server.addPlayer("Mod");
+        mod.addAttachment(plugin, "punishment.staff", true);
+
+        mod.performCommand("ban Griefer 11d my own length");
+        assertTrue(received(mod).contains("You cannot use 11 days"));
+        mod.performCommand("tempban Griefer forgot the time");
+        assertTrue(received(mod).contains("not a valid duration"));
+        settle();
+        assertTrue(target.isOnline());
+
+        mod.performCommand("ban Griefer 7d breaking spawn https://imgur.com/a/proof");
+        await("target is kicked", () -> !target.isOnline());
+        assertTrue(received(staff).contains("(Silent) Mod issued a ban to Griefer (7 days): breaking spawn"));
+        assertFalse(received(witness).contains("Griefer was banned"));
+        staff.performCommand("history Griefer");
+        click("Ban #1", ClickType.LEFT);
+        awaitTitle("Ban #1 proof");
+        assertTrue(menuText().contains("https://imgur.com/a/proof"));
+
+        mod.performCommand("mute Witness spam");
+        await("the reason's own duration is used", () -> received(staff).contains("mute to Witness (1 hour): spam"));
+        server.dispatchCommand(server.getConsoleSender(), "warn Witness -p calm down");
+        await("the warning is public", () -> received(target).isEmpty()
+                && received(witness).contains("Witness was warned: calm down"));
     }
 
     @Test

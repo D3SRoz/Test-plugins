@@ -4,18 +4,21 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 
 ## Install
 
-1. Put `PunishmentGUI-1.2.1.jar` in the server's `plugins` folder and restart.
+1. Put `PunishmentGUI-1.3.0.jar` in the server's `plugins` folder and restart.
 2. Give moderators `punishment.staff` and admins `punishment.admin`. Operators have both already.
 
 ## Commands
 
 | Command | What it does | Permission |
 | --- | --- | --- |
-| `/punish [player]` | A player's punishment page, or the home screen | `punishment.use` |
+| `/punish <player>` | A player's punishment page | `punishment.use` |
 | `/history <player>` | Past punishments and their proof | `punishment.history` |
 | `/staffhist <player>` | Punishments that staff member issued | `punishment.staffhistory` |
 | `/alts <player>` | Linked accounts, without IPs | `punishment.alts` |
 | `/proof <id> <link>` | Add proof to an existing punishment | `punishment.proof.add` |
+| `/ban`, `/mute <player> [duration] [reason] [proof link] [-p]` | Punish without the menu | `punishment.ban`, `.mute` |
+| `/tempban`, `/tempmute` | The same, but a duration is required | `punishment.ban`, `.mute` |
+| `/kick`, `/warn <player> [reason] [proof link] [-p]` | Punish without the menu | `punishment.kick`, `.warn` |
 | `/unban`, `/unmute <player> [reason]` | Lift a punishment | `punishment.revoke` |
 | `/report <player> [reason]` | Report a player to staff | `punishment.report` (everyone) |
 | `/reports` | View and close open reports | `punishment.reports` |
@@ -49,6 +52,15 @@ choose from the duration list next.
 
 If `config.yml` has a `reasons` section from version 1.0, it is copied into `reasons.yml` once and not
 used after that.
+
+## Typed commands
+
+`/ban Steve 7d Griefing https://imgur.com/a/proof` bans for 7 days with proof attached. Without a
+duration, a reason from the list uses its own duration, and anything else is permanent. Punishments are
+silent, so only staff see them, unless `-p` is added or `config.yml` announces that type.
+
+If Essentials is installed, its own ban, mute, kick and IP ban commands are turned off, including names
+such as `/eban`. Set `essentials.disable-punishments: false` in `config.yml` to keep them.
 
 ## Reports and staff chat
 

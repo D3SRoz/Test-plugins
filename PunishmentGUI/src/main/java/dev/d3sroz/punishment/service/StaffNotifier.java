@@ -1,6 +1,7 @@
 package dev.d3sroz.punishment.service;
 
 import dev.d3sroz.punishment.config.Messages;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -15,11 +16,15 @@ public final class StaffNotifier {
     }
 
     public void notify(String permission, String key, TagResolver... values) {
+        notify(permission, messages.get("prefix").append(messages.get(key, values)));
+    }
+
+    public void notify(String permission, Component message) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.hasPermission(permission)) {
-                messages.send(player, key, values);
+                player.sendMessage(message);
             }
         }
-        messages.send(Bukkit.getConsoleSender(), key, values);
+        Bukkit.getConsoleSender().sendMessage(message);
     }
 }

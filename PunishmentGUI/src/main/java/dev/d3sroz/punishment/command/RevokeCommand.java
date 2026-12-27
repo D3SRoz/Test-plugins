@@ -30,7 +30,7 @@ public final class RevokeCommand implements CommandExecutor {
         }
         String reason = args.length > 1
                 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length))
-                : "No reason given";
+                : IssueCommand.NO_REASON;
         targets.resolve(sender, args[0], target -> punishments.revokeActive(sender, target, type, reason));
         return true;
     }

@@ -7,8 +7,6 @@ import dev.d3sroz.punishment.gui.menu.DurationEditorMenu;
 import dev.d3sroz.punishment.gui.menu.DurationMenu;
 import dev.d3sroz.punishment.gui.menu.EditorMenu;
 import dev.d3sroz.punishment.gui.menu.HistoryMenu;
-import dev.d3sroz.punishment.gui.menu.HomeMenu;
-import dev.d3sroz.punishment.gui.menu.PlayerListMenu;
 import dev.d3sroz.punishment.gui.menu.PunishMenu;
 import dev.d3sroz.punishment.gui.menu.PunishmentListMenu;
 import dev.d3sroz.punishment.gui.menu.PunishmentMenu;
@@ -67,26 +65,8 @@ public final class Menus {
 
     // --- Punishing -------------------------------------------------------
 
-    public void openHome(Player viewer) {
-        if (allowed(viewer, Permissions.USE)) {
-            new HomeMenu(viewer, this).open();
-        }
-    }
-
-    /** Asks for a name in chat, so offline players can be found too. */
-    public void searchPlayer(Player viewer) {
-        prompts.ask(viewer, "prompt.player",
-                name -> openPunishByName(viewer, name), () -> openHome(viewer));
-    }
-
     public void openPunishByName(Player viewer, String name) {
         targets.resolve(viewer, name, target -> openPunish(viewer, target));
-    }
-
-    public void openPlayerList(Player viewer) {
-        if (allowed(viewer, Permissions.USE)) {
-            new PlayerListMenu(viewer, this).open();
-        }
     }
 
     public void openPunish(Player viewer, PlayerRecord target) {
@@ -134,20 +114,12 @@ public final class Menus {
         }
     }
 
-    public void openActive(Player viewer, PunishmentType type) {
-        if (allowed(viewer, Permissions.HISTORY)) {
-            load(viewer, repository.findAllActive(type), active -> new PunishmentListMenu(viewer, this, Theme.of(type),
-                    "Active " + type.lowerName() + "s", active,
-                    () -> openActive(viewer, type), () -> openHome(viewer)).open());
-        }
-    }
-
     /** Every punishment a staff member issued. */
     public void openStaffHistory(Player viewer, PlayerRecord staff) {
         if (allowed(viewer, Permissions.STAFF_HISTORY)) {
             load(viewer, repository.findIssuedBy(staff.uuid()), issued -> new PunishmentListMenu(viewer, this,
                     Theme.NEUTRAL, "Issued by " + staff.name(), issued,
-                    () -> openStaffHistory(viewer, staff), null).open());
+                    () -> openStaffHistory(viewer, staff)).open());
         }
     }
 

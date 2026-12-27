@@ -20,6 +20,7 @@ public:
 
 staff:
   punished: "<gray><white><staff></white> issued a <red><type></red> to <white><player></white> (<duration>): <white><reason></white> <dark_gray>#<id>"
+  silent-tag: "<dark_gray>(Silent) "
   revoked: "<gray><white><staff></white> lifted the <type> on <white><player></white> <dark_gray>#<id>"
   alt-of-banned: "<yellow><player> <gray>shares a connection with banned account(s): <red><alts>"
 
@@ -49,6 +50,7 @@ error:
   proof-required: "<red>This punishment needs a proof link before you can issue it."
   bad-proof: "<red>That link was not accepted. Use a full http(s) link<sites>."
   bad-duration: "<red>That is not a valid duration. Examples: 30m, 1d12h, 2w, permanent."
+  duration-not-allowed: "<red>You cannot use <duration>. Pick one from the list, or a reason with a set duration."
   duplicate-duration: "<red><duration> is already on the list."
   duplicate-reason: "<red>That reason is already on the list."
   reason-too-long: "<red>Keep the reason under <max> characters."
@@ -58,7 +60,6 @@ error:
   internal: "<red>Something went wrong. Check the console."
 
 prompt:
-  player: "<yellow>Type a player's name in chat, or <white>cancel</white>."
   reason: "<yellow>Type the reason in chat, or <white>cancel</white>."
   proof: "<yellow>Paste a proof link in chat, or type <white>cancel</white>."
   duration: "<yellow>Type a duration in chat (30m, 1d12h, 2w, permanent), or <white>cancel</white>."

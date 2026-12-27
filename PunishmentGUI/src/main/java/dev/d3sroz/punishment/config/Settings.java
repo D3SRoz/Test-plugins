@@ -18,7 +18,8 @@ public record Settings(
         List<String> reportReasons,
         int reportCooldownSeconds,
         boolean notifyAltsOnJoin,
-        boolean ignoreLocalAddresses) {
+        boolean ignoreLocalAddresses,
+        boolean disableEssentialsPunishments) {
 
     public static Settings load(FileConfiguration config, Logger logger) {
         return new Settings(
@@ -29,7 +30,8 @@ public record Settings(
                 List.copyOf(config.getStringList("report.reasons")),
                 config.getInt("report.cooldown-seconds"),
                 config.getBoolean("alts.notify-on-join"),
-                config.getBoolean("alts.ignore-local-addresses"));
+                config.getBoolean("alts.ignore-local-addresses"),
+                config.getBoolean("essentials.disable-punishments"));
     }
 
     private static Set<PunishmentType> readTypes(FileConfiguration config, String path, Logger logger) {

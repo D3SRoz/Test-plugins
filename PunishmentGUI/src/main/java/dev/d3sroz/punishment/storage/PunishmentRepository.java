@@ -93,19 +93,6 @@ public final class PunishmentRepository {
         });
     }
 
-    /** Everyone currently banned or muted, newest first. */
-    public CompletableFuture<List<Punishment>> findAllActive(PunishmentType type) {
-        return database.submit(conn -> {
-            try (PreparedStatement statement = conn.prepareStatement(
-                    "SELECT * FROM punishments WHERE type = ? AND " + ACTIVE + " ORDER BY id DESC LIMIT ?")) {
-                statement.setString(1, type.name());
-                statement.setLong(2, Instant.now().toEpochMilli());
-                statement.setInt(3, LIST_LIMIT);
-                return readAll(statement);
-            }
-        });
-    }
-
     /** What one staff member issued, newest first. */
     public CompletableFuture<List<Punishment>> findIssuedBy(UUID issuerId) {
         return database.submit(conn -> {

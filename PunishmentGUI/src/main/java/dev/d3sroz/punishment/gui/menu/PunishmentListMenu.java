@@ -11,27 +11,21 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.jetbrains.annotations.Nullable;
 
-/** Punishments of many players: everyone banned, everyone muted, or all that one staff member issued. */
+/** Punishments of many players, such as all that one staff member issued. */
 public final class PunishmentListMenu extends PagedMenu<Punishment> {
 
     private final Menus menus;
     private final List<Punishment> punishments;
     private final Runnable reopen;
-    private final @Nullable Runnable onBack;
 
-    /**
-     * @param reopen loads this list again, for coming back from a punishment
-     * @param onBack where the back button leads, or null for no button
-     */
+    /** @param reopen loads this list again, for coming back from a punishment */
     public PunishmentListMenu(Player viewer, Menus menus, Theme theme, String title, List<Punishment> punishments,
-                              Runnable reopen, @Nullable Runnable onBack) {
+                              Runnable reopen) {
         super(viewer, theme, title);
         this.menus = menus;
         this.punishments = punishments;
         this.reopen = reopen;
-        this.onBack = onBack;
     }
 
     @Override
@@ -60,9 +54,6 @@ public final class PunishmentListMenu extends PagedMenu<Punishment> {
 
     @Override
     protected void drawButtons() {
-        if (onBack != null) {
-            set(BACK_SLOT, Items.button(Material.ARROW, "Back"), click -> onBack.run());
-        }
         set(INFO_SLOT, Items.button(Material.BOOK, "Total: " + punishments.size()));
     }
 }

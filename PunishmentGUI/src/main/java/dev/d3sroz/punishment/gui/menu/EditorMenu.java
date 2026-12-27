@@ -5,7 +5,6 @@ import dev.d3sroz.punishment.gui.Menu;
 import dev.d3sroz.punishment.gui.Menus;
 import dev.d3sroz.punishment.gui.Theme;
 import dev.d3sroz.punishment.model.PunishmentType;
-import dev.d3sroz.punishment.util.Permissions;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -27,9 +26,6 @@ public final class EditorMenu extends Menu {
         drawReasons(16, PunishmentType.WARN);
         drawDurations(28, PunishmentType.BAN);
         drawDurations(30, PunishmentType.MUTE);
-        if (viewer.hasPermission(Permissions.USE)) {
-            set(36, Items.button(Material.ARROW, "Back"), click -> menus.openHome(viewer));
-        }
     }
 
     private void drawReasons(int slot, PunishmentType type) {

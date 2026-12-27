@@ -4,13 +4,13 @@ main: dev.d3sroz.punishment.PunishmentPlugin
 api-version: '1.21'
 description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker, player reports and staff chat.
 author: D3SRoz
-# Loading first gives this plugin /unban, /unmute and /alts when Essentials is installed.
+# Loading first gives this plugin /ban, /mute, /kick, /alts and others when Essentials is installed.
 loadbefore: [Essentials]
 
 commands:
   punish:
     description: Open the punishment menu for a player.
-    usage: /punish [player]
+    usage: /punish <player>
     permission: punishment.use
   history:
     description: Open a player's punishment history.
@@ -30,6 +30,34 @@ commands:
     description: Attach a proof link to a punishment.
     usage: /proof <punishment id> <link>
     permission: punishment.proof.add
+  ban:
+    description: Ban a player. Silent unless -p is added.
+    usage: /ban <player> [duration] [reason] [proof link] [-p]
+    permission: punishment.ban
+  tempban:
+    description: Ban a player for a set time.
+    usage: /tempban <player> <duration> [reason] [proof link] [-p]
+    permission: punishment.ban
+  mute:
+    description: Mute a player. Silent unless -p is added.
+    usage: /mute <player> [duration] [reason] [proof link] [-p]
+    permission: punishment.mute
+  tempmute:
+    description: Mute a player for a set time.
+    usage: /tempmute <player> <duration> [reason] [proof link] [-p]
+    permission: punishment.mute
+  kick:
+    description: Kick a player.
+    usage: /kick <player> [reason] [proof link] [-p]
+    permission: punishment.kick
+  warn:
+    description: Warn a player.
+    usage: /warn <player> [reason] [proof link] [-p]
+    permission: punishment.warn
+  pardon:
+    description: Lift a player's active ban.
+    usage: /pardon <player> [reason]
+    permission: punishment.revoke
   unban:
     description: Lift a player's active ban.
     usage: /unban <player> [reason]
@@ -123,7 +151,7 @@ permissions:
     description: Lift bans and mutes.
     default: false
   punishment.custom-duration:
-    description: Type a one-off duration that is not on the list.
+    description: Use a one-off duration that is not on the list, in the menu or in commands.
     default: false
   punishment.editor:
     description: Use the in-game editor and reload the config.

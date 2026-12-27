@@ -51,7 +51,6 @@ public final class PunishMenu extends Menu {
             set(41, Items.button(Material.SPYGLASS, theme, "Alt accounts",
                     List.of(Items.hint("Accounts on the same connection"))), click -> menus.openAlts(viewer, target));
         }
-        set(45, Items.button(Material.ARROW, "Back"), click -> menus.openHome(viewer));
     }
 
     /** The button that starts a punishment, with one below it to lift the current one. */

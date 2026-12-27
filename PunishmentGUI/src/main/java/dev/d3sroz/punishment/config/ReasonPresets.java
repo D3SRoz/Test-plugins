@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -56,7 +57,11 @@ public final class ReasonPresets {
 
     /** Whether a reason with this text exists. Offences are counted by text, so it must be unique. */
     public boolean contains(PunishmentType type, String text) {
-        return presets.get(type).stream().anyMatch(other -> other.text().equalsIgnoreCase(text));
+        return find(type, text).isPresent();
+    }
+
+    public Optional<PresetReason> find(PunishmentType type, String text) {
+        return presets.get(type).stream().filter(reason -> reason.text().equalsIgnoreCase(text)).findFirst();
     }
 
     /** Adds a reason. Returns false, changing nothing, if the file could not be saved. */

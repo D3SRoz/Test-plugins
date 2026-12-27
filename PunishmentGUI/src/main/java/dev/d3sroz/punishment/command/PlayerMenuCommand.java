@@ -5,7 +5,6 @@ import dev.d3sroz.punishment.model.PlayerRecord;
 import dev.d3sroz.punishment.service.TargetResolver;
 import java.util.List;
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -19,15 +18,11 @@ public final class PlayerMenuCommand implements TabExecutor {
     private final TargetResolver targets;
     private final Messages messages;
     private final BiConsumer<Player, PlayerRecord> openFor;
-    private final @Nullable Consumer<Player> openWithoutName;
 
-    /** @param openWithoutName what to open when no name is given, or null to show the usage */
-    public PlayerMenuCommand(TargetResolver targets, Messages messages, BiConsumer<Player, PlayerRecord> openFor,
-                             @Nullable Consumer<Player> openWithoutName) {
+    public PlayerMenuCommand(TargetResolver targets, Messages messages, BiConsumer<Player, PlayerRecord> openFor) {
         this.targets = targets;
         this.messages = messages;
         this.openFor = openFor;
-        this.openWithoutName = openWithoutName;
     }
 
     @Override
@@ -35,10 +30,6 @@ public final class PlayerMenuCommand implements TabExecutor {
                              @NotNull String @NotNull [] args) {
         if (!(sender instanceof Player player)) {
             messages.send(sender, "error.players-only");
-            return true;
-        }
-        if (args.length == 0 && openWithoutName != null) {
-            openWithoutName.accept(player);
             return true;
         }
         if (args.length != 1) {
