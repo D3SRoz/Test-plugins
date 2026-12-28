@@ -11,6 +11,7 @@ dependencies {
     compileOnly project(':core')
     compileOnly project(':packets')
     compileOnly "com.github.retrooper:packetevents-api:${packetevents_version}"
+    compileOnly "net.kyori:adventure-api:${adventure_version}"
 }
 
 tasks.withType(JavaCompile).configureEach { options.release = 25 }

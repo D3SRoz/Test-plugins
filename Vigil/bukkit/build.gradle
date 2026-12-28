@@ -5,6 +5,7 @@ dependencies {
     implementation project(':core')
     implementation project(':packets')
     compileOnly "com.github.retrooper:packetevents-api:${packetevents_version}"
+    compileOnly "net.kyori:adventure-api:${adventure_version}"
     // The oldest supported API, so nothing newer can slip in unnoticed.
     compileOnly('org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT') { transitive = false }
 }
