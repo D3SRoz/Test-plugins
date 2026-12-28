@@ -69,6 +69,15 @@ test('forums, permissions and test orders', async () => {
   assert.equal((await ann('POST', '/login', { name: 'Ann_1', password: 'longenough1' })).status, 401);
   assert.equal((await ann('POST', '/login', { name: 'ann_1', password })).status, 200);
 
+  // Staff page, who's online, vote links
+  const m = await guest('GET', '/members');
+  assert.deepEqual(m.staff.map(x => x.name), ['Boss', 'Bob']); assert.ok(!JSON.stringify(m).includes('pass')); assert.ok(!m.top.some(x => x.name === 'Server'));
+  assert.deepEqual((await guest('GET', '/site')).online.map(x => x.name), ['Boss', 'Bob']);
+  assert.equal((await owner('PATCH', '/admin/settings', { name: 'S', ip: 'x', tagline: 't', currency: 'USD', votes: 'https://ok.com javascript:alert(1)' })).status, 400);
+  assert.equal((await owner('PATCH', '/admin/settings', { name: 'S', ip: 'x', tagline: 't', currency: 'USD', votes: 'https://ok.com\nhttps://b.com' })).status, 200);
+  assert.equal((await guest('GET', '/site')).settings.votes, 'https://ok.com\nhttps://b.com');
+  assert.ok((await guest('GET', '/news')).news.length > 0);
+
   // Store: prices come from the server, never the browser.
   const { products } = await guest('GET', '/products');
   assert.ok(!('tebex_id' in products[0]));

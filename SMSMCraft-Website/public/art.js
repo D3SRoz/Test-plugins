@@ -71,34 +71,40 @@ function hero(n) {
 }
 
 // The sunset bay. Drawn small in whole pixels, then scaled up by the browser. Fits any width.
-function scene(cv, strip) {
-  const box = cv.getBoundingClientRect(), H = strip ? 90 : 210, W = Math.max(110, Math.min(900, Math.round(H * box.width / Math.max(1, box.height)))), g = cv.getContext('2d'), r = rng(strip ? 5 : 12), Y = strip ? 66 : 140;
+const SKIES = [
+  [[0, '#14526b'], [.35, '#2b7f8f'], [.62, '#e79a78'], [.82, '#ffb36b'], [1, '#ffd98c']], [[0, '#2f86c9'], [.5, '#6fbfe6'], [1, '#d8f1ee']],
+  [[0, '#141b3c'], [.55, '#2b4275'], [1, '#5d7fae']], [[0, '#43305e'], [.45, '#a84f73'], [.8, '#f08a6a'], [1, '#ffc98a']], [[0, '#0f5a58'], [.5, '#3f9c86'], [1, '#e8e3a0']],
+];
+function scene(cv, seed = 0) {
+  const strip = seed > 0;
+  const box = cv.getBoundingClientRect(), H = strip ? 96 : 190, W = Math.max(110, Math.min(900, Math.round(H * box.width / Math.max(1, box.height)))), g = cv.getContext('2d'), r = rng(strip ? seed * 7 : 12), Y = strip ? 66 : 128;
   cv.width = W; cv.height = H;
   const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const ramp = (stops, t) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [a, c] = stops[i], [b, d] = stops[i + 1]; return mix(c, d, Math.max(0, Math.min(1, (t - a) / (b - a)))); };
-  const sky = [[0, '#14526b'], [.35, '#2b7f8f'], [.62, '#e79a78'], [.82, '#ffb36b'], [1, '#ffd98c']];
+  const sky = SKIES[seed % 5], tint = c => mix(c, sky[1][1], strip ? .3 : 0);
   for (let y = 0; y < Y; y += 3) R(0, y, W, 3, ramp(sky, y / Y));
   for (let i = 0; i < W / 9; i++) { const y = r() * Y * .3; R(r() * W, y, 1, 1, '#d9f2ee'); }
-  const sx = W * (strip ? .74 : .5), sr = strip ? 13 : 25;
+  const sx = W * (strip ? .25 + (seed * 37 % 50) / 100 : .5), sr = strip ? 13 : 25;
   for (let y = -sr; y < sr; y++) { const w = Math.round(Math.sqrt(sr * sr - y * y) / 2) * 2; R(sx - w - 4, Y - sr * .55 + y, w * 2 + 8, 1, 'rgba(255,240,190,.25)'); R(sx - w, Y - sr * .55 + y, w * 2, 1, '#fff3c4'); }
   const cloud = (x, y, s) => { [[2, 0, 7], [0, 1, 13], [-3, 2, 19]].forEach(([a, b, w], i) => R(x + a * s, y + b * 2 * s, w * s, 2 * s, ['#ffe9cf', '#ffd0ae', '#ef9f86'][i])); };
   for (let x = 6, i = 0; x < W; x += 58 + r() * 30, i++) cloud(x, Y * ((W > 230 ? .34 : .56) + (i % 3) * .08), i % 2 ? 1 : 2);
   // Stepped mountains, paler with distance.
   [[.36, '#c98079', 23, 3], [.25, '#8f6674', 15, 4], [.15, '#3f5f6e', 9, 5]].forEach(([h, c, f, st], k) => {
-    for (let x = 0; x < W; x += st) { const d = Math.abs(x - W / 2) / (W / 2), v = (Math.sin(x / f + k * 2) * .5 + Math.sin(x / f / 2.7 + k) * .3 + 1) * (.45 + d * .7) * h * Y * .75, top = Y - Math.round(v / st) * st; R(x, top, st, Y - top, c); R(x, top, st, 1, mix(c, '#ffd9a0', .55)); }
+    for (let x = 0; x < W; x += st) { const d = Math.abs(x - W / 2) / (W / 2), v = (Math.sin(x / f + k * 2) * .5 + Math.sin(x / f / 2.7 + k) * .3 + 1) * (.45 + d * .7) * h * Y * .75, top = Y - Math.round(v / st) * st; R(x, top, st, Y - top, tint(c)); R(x, top, st, 1, mix(tint(c), sky[sky.length - 1][1], .5)); }
   });
   // Water with the sun's path on it.
-  for (let y = Y; y < H; y += 2) R(0, y, W, 2, ramp([[0, '#e0966f'], [.12, '#5a9693'], [.45, '#1b6570'], [1, '#0c2429']], (y - Y) / (H - Y)));
+  for (let y = Y; y < H; y += 2) R(0, y, W, 2, ramp([[0, sky[sky.length - 2][1]], [.14, '#4f8a90'], [.45, '#1f5866'], [1, strip ? '#1b3a48' : '#1a1b24']], (y - Y) / (H - Y)));
   for (let y = Y + 1; y < H - 8; y += 3) { const w = (sr + (y - Y) * .3) * (.4 + r() * .6); R(sx - w + r() * 6, y, w * 2 - r() * 10, 1, y - Y < 30 ? '#ffe3a1' : 'rgba(255,190,130,.5)'); for (let i = 0; i < W / 40; i++) R(r() * W, y, 4 + r() * 9, 1, 'rgba(160,220,215,.22)'); }
-  if (strip) return;
   const B = 8, block = (x, y, m) => { // one 8 by 8 textured block
-    const [c, e] = { grass: ['#6d4b3a', '#5cab58'], dirt: ['#6d4b3a'], stone: ['#5d6b73'], plank: ['#c48a55'], log: ['#573a2c'], roof: ['#b8412a'], brick: ['#9fa9a8'], leaf: ['#ef8fa8'], glass: ['#ffdf80'], gold: ['#ffcf5c'] }[m];
+    const [c, e] = { grass: ['#6d4b3a', '#5cab58'], dirt: ['#6d4b3a'], stone: ['#5d6b73'], plank: ['#c48a55'], log: ['#573a2c'], roof: ['#b8412a'], brick: ['#9fa9a8'], leaf: ['#ef8fa8'], grass2: ['#4b9a52'], glass: ['#ffdf80'], gold: ['#ffcf5c'] }[m];
     for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) R(x + a * 2, y + b * 2, 2, 2, shade(e && (b === 0 || (b === 1 && r() < .5)) ? e : c, m === 'glass' ? 1 : .88 + r() * .2));
     if (m === 'plank') R(x, y + 7, B, 1, '#8f5f38'); if (m === 'brick') { R(x, y + 7, B, 1, '#74807f'); R(x + 3, y, 1, 7, '#74807f'); }
     if (m === 'glass') { R(x + 3, y, 1, B, '#573a2c'); R(x, y + 3, B, 1, '#573a2c'); }
   };
   const base = Math.floor(H / B), put = (cx, cy, m) => block(cx * B, H - cy * B, m);
+  const n0 = Math.ceil(W / B), tree1 = at => { for (let j = 3; j < 6; j++) put(at, j, 'log'); for (let a = -2; a <= 2; a++) for (let b = 0; b < 3; b++) if (Math.abs(a) + (b === 2 ? 1 : 0) < 3) put(at + a, 6 + b, seed % 3 === 1 ? 'grass2' : 'leaf'); };
+  if (strip) { for (let x = 0; x < n0; x++) if (Math.abs(x - n0 * .5) > n0 * (.18 + (seed % 3) * .05)) { put(x, 1, 'dirt'); put(x, 2, 'grass'); } tree1(seed % 2 ? 2 : n0 - 3); return; }
   const n = Math.floor(W / B), wide = W > 230, side = wide ? Math.min(17, Math.floor(n * .29)) : 5;
   const hL = i => Math.max(1, (wide ? 6 : 4) - Math.floor(i * i / (wide ? 46 : 8))), hR = i => Math.max(1, (wide ? 7 : 5) - Math.floor(i * i / (wide ? 40 : 8)));
   const ground = (at, h) => { for (let j = 1; j <= h; j++) put(at, j, j === h ? 'grass' : j > h - 3 ? 'dirt' : 'stone'); };
@@ -112,7 +118,7 @@ function scene(cv, strip) {
     for (let b = 1; b <= 9; b++) for (let a = 0; a < 4; a++) put(t + a, h + b, (b === 4 || b === 7) && a === 1 ? 'glass' : 'brick');
     for (let a = -1; a < 5; a++) { put(t + a, h + 10, 'brick'); if (a % 2) put(t + a, h + 11, 'brick'); }
     R((t + 2) * B - 1, H - (h + 15) * B, 2, 32, '#573a2c'); R((t + 2) * B + 1, H - (h + 15) * B, 15, 9, '#ff7448'); R((t + 2) * B + 12, H - (h + 15) * B + 3, 4, 3, '#ffb36b');
-    tree(n - side + 5, hR(side - 6), 3);
+    tree(n - side + 5, hR(side - 6), 2);
   } else { tree(0, hL(0), 3); tree(n, hR(0), 4); }
   for (let i = 0; i < side; i++) { ground(i, hL(i)); ground(n - i, hR(i)); }
   if (wide) { lamp(10, hL(10)); lamp(side - 3, hL(side - 3)); lamp(n - 9, hR(9)); lamp(n - side + 2, hR(side - 2)); }

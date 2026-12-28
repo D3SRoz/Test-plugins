@@ -7,7 +7,7 @@ const PAGE = 20, POSTS = 15, DAY = 864e5;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, pass TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'player', banned INTEGER NOT NULL DEFAULT 0, bio TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL);
+  role TEXT NOT NULL DEFAULT 'player', banned INTEGER NOT NULL DEFAULT 0, bio TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS boards(id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, grp TEXT NOT NULL, name TEXT NOT NULL,
   about TEXT NOT NULL, staff_only INTEGER NOT NULL DEFAULT 0, private INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL);
@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS i_posts ON posts(thread_id, id);
 CREATE INDEX IF NOT EXISTS i_posts_user ON posts(user_id);
 `;
 
-const SETTINGS = { name: 'SMSMCraft', ip: 'SMSMCraft.com', tagline: 'Build something with us. Talk about it here, then log in and play.', discord: '', currency: 'USD' };
+const SETTINGS = { name: 'SMSMCraft', ip: 'SMSMCraft.com', tagline: 'Build something with us. Talk about it here, then log in and play.', discord: '', currency: 'USD', votes: '', about: 'SMSMCraft is a Minecraft community for people who like to build, explore and hang out. Hop on, say hello and find a spot to call your own.' };
 
 const BOARDS = [
   ['announcements', 'Server', 'Announcements', 'Updates, events and maintenance from staff.', 1, 0],
@@ -85,6 +85,7 @@ const pageNo = v => Math.max(1, Math.min(1e6, parseInt(v, 10) || 1));
 function create(db, deps) {
   const now = deps.now || Date.now;
   db.exec(SCHEMA);
+  if (!db.all('PRAGMA table_info(users)').some(c => c.name === 'seen')) db.exec('ALTER TABLE users ADD COLUMN seen INTEGER NOT NULL DEFAULT 0');
   if (!db.get('SELECT 1 x FROM boards')) seed();
 
   function seed() {
@@ -102,7 +103,7 @@ function create(db, deps) {
     db.run('INSERT INTO posts(thread_id,user_id,body,created) VALUES(?,?,?,?)', [id, user, body, at]);
     return id;
   }
-  const settings = () => Object.fromEntries(db.all('SELECT key,value FROM settings').map(r => [r.key, r.value]));
+  const settings = () => Object.assign({ ...SETTINGS }, Object.fromEntries(db.all('SELECT key,value FROM settings').map(r => [r.key, r.value])));
   const lvl = u => (u ? LEVEL[u.role] : 0);
   const staff = u => lvl(u) >= 2;
   const need = (u, n = 1) => { if (!u) fail(401, 'Sign in first.'); if (u.banned) fail(403, 'This account is suspended.'); if (lvl(u) < n) fail(403, "You don't have permission to do that."); };
@@ -112,7 +113,9 @@ function create(db, deps) {
 
   function userFor(token) {
     if (!token) return null;
-    return db.get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?', [deps.digest(token), now()]) || null;
+    const u = db.get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?', [deps.digest(token), now()]) || null;
+    if (u && now() - u.seen > 6e4) db.run('UPDATE users SET seen=? WHERE id=?', [now(), u.id]);
+    return u;
   }
   function startSession(user, ctx) {
     const t = deps.token();
@@ -182,10 +185,17 @@ function create(db, deps) {
         settings: settings(), me: pub(u), boards,
         latest: db.all(`${LIST} WHERE ${see(u)} AND b.private=0 ORDER BY t.bumped DESC LIMIT 6`),
         members: db.get("SELECT COUNT(*) n FROM users WHERE pass<>'!'").n,
+        newest: db.get("SELECT id,name FROM users WHERE pass<>'!' ORDER BY id DESC LIMIT 1") || null,
+        online: db.all("SELECT id,name,role FROM users WHERE seen>? AND banned=0 ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'mod' THEN 2 ELSE 3 END, name LIMIT 60", [now() - 15 * 6e4]),
         fresh: !db.get("SELECT 1 x FROM users WHERE role='owner'"),
         reports: staff(u) ? db.get('SELECT COUNT(*) n FROM reports WHERE closed=0').n : 0,
       };
     },
+    'GET /members': () => ({
+      staff: db.all("SELECT id,name,role,bio,seen FROM users WHERE role<>'player' AND pass<>'!' ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, name"),
+      top: db.all(`SELECT u.id, u.name, u.role, COUNT(p.id) posts, (SELECT COUNT(*) FROM likes l JOIN posts x ON x.id=l.post_id WHERE x.user_id=u.id) likes
+        FROM users u JOIN posts p ON p.user_id=u.id WHERE u.pass<>'!' AND u.banned=0 GROUP BY u.id ORDER BY posts DESC, likes DESC LIMIT 10`),
+    }),
     'GET /news': () => ({ news: db.all(`SELECT t.id, t.title, t.created, a.name author, a.id user_id, p.body, (SELECT COUNT(*)-1 FROM posts WHERE thread_id=t.id) replies
       FROM threads t JOIN boards b ON b.id=t.board_id JOIN posts p ON p.id=(SELECT MIN(id) FROM posts WHERE thread_id=t.id) JOIN users a ON a.id=t.user_id
       WHERE b.slug='announcements' ORDER BY t.created DESC, t.id DESC LIMIT 4`) }),
@@ -334,7 +344,9 @@ function create(db, deps) {
     },
     'PATCH /admin/settings': (u, _, q, b) => {
       need(u, 3);
-      const s = { name: text(b.name, 1, 40, 'Server name'), ip: text(b.ip, 1, 100, 'Server IP'), tagline: text(b.tagline, 1, 160, 'Tagline'), discord: text(b.discord || '', 0, 200, 'Discord link'), currency: text(b.currency, 3, 3, 'Currency').toUpperCase() };
+      const s = { name: text(b.name, 1, 40, 'Server name'), ip: text(b.ip, 1, 100, 'Server IP'), tagline: text(b.tagline, 1, 160, 'Tagline'), discord: text(b.discord || '', 0, 200, 'Discord link'), currency: text(b.currency, 3, 3, 'Currency').toUpperCase(),
+        votes: text(b.votes || '', 0, 1000, 'Vote links').split(/\s+/).filter(Boolean).join('\n'), about: text(b.about || '', 0, 600, 'About text') };
+      if (s.votes && s.votes.split('\n').some(v => !/^https:\/\/[^\s/]+/.test(v))) fail(400, 'Every vote link must start with https://');
       if (s.discord && !/^https:\/\/\S+$/.test(s.discord)) fail(400, 'The Discord link must start with https://');
       if (!/^[A-Z]{3}$/.test(s.currency)) fail(400, 'Use a three-letter currency code, such as USD.');
       for (const [k, v] of Object.entries(s)) db.run('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, v]);

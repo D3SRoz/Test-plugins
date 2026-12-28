@@ -37,13 +37,19 @@ const level = () => site.me ? { player: 1, mod: 2, admin: 3, owner: 4 }[site.me.
 function format(src) {
   const line = s => s.split(/(`[^`\n]+`)/).map((p, i) => i % 2 ? `<code>${p.slice(1, -1)}</code>` :
     p.replace(/https?:\/\/[^\s<]+[^\s<.,)!?]/g, u => `<a href="${u}" target="_blank" rel="nofollow ugc noopener">${u}</a>`).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')).join('');
+  src = src.replace(/^\[countdown (\d{4}-\d\d-\d\d) (\d\d:\d\d)\]$/gm, '\n\n\u0001$1T$2\u0001\n\n');
   return esc(src).split(/```\n?([\s\S]*?)```/).map((part, i) => i % 2 ? `<pre><code>${part}</code></pre>` : part.split(/\n{2,}/).filter(s => s.trim()).map(p => {
+    const cd = /^\u0001([\dT:-]+)\u0001$/.exec(p.trim()); if (cd) return clock(cd[1]);
     const rows = p.trim().split('\n'), out = []; let q = [], n = [];
     const flush = () => { if (q.length) out.push(`<blockquote>${line(q.join('\n')).replace(/\n/g, '<br>')}</blockquote>`); if (n.length) out.push(`<p>${line(n.join('\n')).replace(/\n/g, '<br>')}</p>`); q = []; n = []; };
     for (const r of rows) { const isQ = r.startsWith('&gt;'); if (isQ ? n.length : q.length) flush(); (isQ ? q : n).push(isQ ? r.slice(4).trim() : r); }
     flush(); return out.join('');
   }).join('')).join('');
 }
+// [countdown 2027-01-31 18:00] on a line of its own becomes a live timer. The time is UTC.
+const left = at => { const s = Math.max(0, Math.floor((Date.parse(at + 'Z') - Date.now()) / 1000)); return [[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'minutes'], [s % 60, 'seconds']]; };
+const clock = at => Number.isNaN(Date.parse(at + 'Z')) ? '' : `<div class="clock" data-at="${at}" role="timer">${left(at).map(([n, w]) => `<span><b>${String(n).padStart(2, '0')}</b>${w}</span>`).join('')}</div>`;
+setInterval(() => { for (const c of document.querySelectorAll('.clock')) left(c.dataset.at).forEach(([n], i) => { c.children[i].firstChild.textContent = String(n).padStart(2, '0'); }); }, 1000);
 let toastTimer;
 function toast(msg) { $('#toast').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 4000); }
 // Each board, rank and product picture has its own colour.
@@ -52,55 +58,68 @@ const TONE = { announcements: '#c4472c', rules: '#8a6212', general: '#17717c', i
 const tone = k => `style="--c:${TONE[k] || '#17717c'}"`;
 const tile = b => `<span class="tile" ${tone(b)}>${Art.icon(b)}</span>`;
 const mark = () => Art.wordmark(site.settings.name) || `<span class="plain">${esc(site.settings.name)}</span>`;
-const head = (title, about = '', crumb = '', side = '') => `<div class="head"><canvas class="scene" data-strip="1" aria-hidden="true"></canvas><div class="wrap"><div>${crumb && `<p class="crumb">${crumb}</p>`}<h1>${title}</h1>${about && `<p>${about}</p>`}</div>${side}</div></div>`;
+const head = (title, about = '', crumb = '', side = '') => `<div class="wrap head"><div>${crumb && `<p class="crumb">${crumb}</p>`}<h1>${title}</h1>${about && `<p class="soft">${about}</p>`}</div>${side}</div>`;
 const pager = (base, page, pages) => pages < 2 ? '' : `<nav class="pager" aria-label="Pages"><button data-act="page" data-n="${page - 1}" ${page < 2 ? 'disabled' : ''}>Newer</button><span>Page ${page} of ${pages}</span><button data-act="page" data-n="${page + 1}" ${page >= pages ? 'disabled' : ''}>Next</button></nav>`.replace('Newer', base === 'thread' ? 'Previous' : 'Newer').replace('>Next<', base === 'thread' ? '>Next<' : '>Older<');
 const threadRow = (t, showBoard) => `<li>${Art.face(t.author)}<div>${t.pinned ? '<span class="tag pin">Pinned</span>' : ''}${t.locked ? '<span class="tag">Locked</span>' : ''}<a class="t" href="#t-${t.id}">${esc(t.title)}</a>
   <div class="small soft">${who(t.user_id, t.author)}${showBoard ? ` <a class="in-board" ${tone(t.slug)} href="#b-${esc(t.slug)}">${esc(t.board)}</a>` : ','} ${t.replies ? `last reply by ${esc(t.last)} ` : ''}${time(t.bumped)}</div></div><div class="num"><b>${t.replies}</b>${t.replies === 1 ? 'reply' : 'replies'}</div></li>`;
 const threadList = (list, showBoard) => `<ul class="list">${list.map(t => threadRow(t, showBoard)).join('')}</ul>`;
 const signIn = (why) => `<div class="note row"><span>${why}</span><button class="go push" data-act="login">Sign in</button></div>`;
 
+const GLYPHS = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3.500v17l14-8.500z"/></svg>', chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18v13h-9l-5 4v-4H3zM7 9v3h3V9zm7 0v3h3V9z" fill-rule="evenodd"/></svg>' };
 // ---------- frame
 function frame() {
   const here = (location.hash || '#home').slice(1), n = cart.reduce((a, i) => a + i.qty, 0), s = site.settings;
   const link = (h, label, on) => `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
-  document.body.classList.toggle('home', here === 'home');
-  $('#top').innerHTML = `<div class="wrap"><a class="logo" href="#home" aria-label="${esc(s.name)}, home">${mark()}</a><nav aria-label="Main">${link('home', 'Home', here === 'home')}${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here))}${link('store', 'Store', here === 'store')}${level() > 1 ? link('admin', `Staff${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
-    <button class="bare push" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="go" data-act="login">Sign in</button>'}</div>`;
-  $('#foot').innerHTML = `<div class="wrap"><div><p class="logo">${mark()}</p><p>NOT AN OFFICIAL MINECRAFT WEBSITE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></div><nav aria-label="Footer"><a href="#forums">Forums</a><a href="#store">Store</a><a href="#b-rules">Rules</a><a href="#b-appeals">Ban appeals</a><a href="#account">${site.me ? 'Your account' : 'Sign in'}</a>${s.discord ? `<a href="${esc(s.discord)}" target="_blank" rel="noopener">Discord</a>` : ''}</nav></div>`;
+  $('#top').innerHTML = `<div class="wrap"><nav aria-label="Main">${link('home', 'Home', here === 'home')}${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here))}${link('store', 'Store', here === 'store')}${s.votes ? link('vote', 'Vote', here === 'vote') : ''}${link('staff', 'Staff', here === 'staff')}${link('b-rules', 'Rules', here === 'b-rules')}${level() > 1 ? link('admin', `Manage${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
+    <div class="me"><button class="bare" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="bare" data-act="login">Log in</button><button class="go" data-act="register">Sign up</button>'}</div></div>`;
+  const key = JSON.stringify([s.name, s.ip, s.discord, !!site.me]);
+  if ($('#banner').dataset.key !== key) {
+    $('#banner').dataset.key = key;
+    $('#banner').innerHTML = `<canvas class="scene" data-seed="0" aria-hidden="true"></canvas><div class="wrap"><button class="side-link" data-act="copy">${GLYPHS.play}<span><b id="ip">${esc(s.ip)}</b><span id="status">Click to copy the IP</span></span></button><a class="logo" href="#home" aria-label="${esc(s.name)}, home">${mark()}</a>
+      ${s.discord ? `<a class="side-link flip" href="${esc(s.discord)}" target="_blank" rel="noopener">${GLYPHS.chat}<span><b>Our Discord</b><span>Click to join the chat</span></span></a>` : `<a class="side-link flip" href="#forums">${GLYPHS.chat}<span><b>Our forums</b><span>Come and say hello</span></span></a>`}</div>
+      <div class="play"><div class="wrap"><span>New here? You can be on the server in a minute.</span><button class="go" data-act="join">Play now</button></div></div>`;
+    paint($('#banner'));
+    if (!DEMO) api('GET', '/status').then(({ players }) => { if (players) $('#status').textContent = `${plural(players.online, 'player')} online, click to copy`; }).catch(() => {});
+  }
+  $('#foot').innerHTML = `<div class="wrap"><section><p class="logo">${mark()}</p><button class="bare" data-act="copy">${esc(s.ip)}, click to copy</button></section><section><h2>About us</h2><p>${esc(s.about)}</p></section><section><h2>Links</h2><nav aria-label="Footer"><a href="#forums">Forums</a><a href="#staff">Staff</a><a href="#b-rules">Rules</a><a href="#b-appeals">Ban appeals</a><a href="#b-bugs">Bug reports</a>${s.discord ? `<a href="${esc(s.discord)}" target="_blank" rel="noopener">Discord</a>` : ''}</nav></section><section><h2>Support us</h2><p>Every purchase helps keep the server running.</p><a class="btn go" href="#store">Visit store</a></section>
+    <p class="legal">NOT AN OFFICIAL MINECRAFT WEBSITE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></div>`;
 }
 
 // ---------- pages
 const pages = {
   async home() {
-    const s = site.settings, [{ news }] = await Promise.all([api('GET', '/news'), loadProducts()]);
-    const door = (href, art, title, text, c) => `<a href="#${href}" style="--c:${c}"><span><strong>${title}</strong>${text}</span>${Art.pic(art)}</a>`;
-    const ranks = products.filter(p => /^tower/.test(p.art)).slice(0, 3);
-    draw(`<section class="hero"><canvas class="scene" role="img" aria-label="Pixel art of a bay at sunset, with a cottage and cherry trees on one shore and a watchtower on the other"></canvas><div class="wrap"><h1 aria-label="${esc(s.name)}">${mark()}</h1><p>${esc(s.tagline)}</p>
-      <button class="ip" data-act="copy"><span id="ip">${esc(s.ip)}</span><b>Copy IP</b></button><p id="status"></p></div></section>
-      <div class="wrap doors">${door('forums', 'general', 'Forums', `${plural(site.boards.reduce((a, b) => a + b.threads, 0), 'thread')}`, '#17717c')}${door('store', 'trading', 'Store', 'Ranks, pets and trails', '#c4472c')}${door('b-rules', 'rules', 'Rules', 'Read before you join', '#8a6212')}</div>
-      ${site.fresh ? '<div class="wrap" style="padding-top:28px"><div class="note row"><span><strong>This site has no owner yet.</strong> The first account registered gets full control, so register yours now.</span><button class="go push" data-act="register">Register</button></div></div>' : ''}
-      <section class="band"><div class="wrap cols"><div><h2>News</h2>${news.map(n => `<article class="news"><h3><a href="#t-${n.id}">${esc(n.title)}</a></h3><div class="row small soft">${Art.face(n.author)}<span>${who(n.user_id, n.author)}, ${time(n.created)}</span></div><div class="body">${format(n.body)}</div><a href="#t-${n.id}">${n.replies ? `Join the discussion (${n.replies})` : 'Open the thread'}</a></article>`).join('') || '<p class="note">No news yet.</p>'}</div>
-      <aside class="side">${latest()}${ranks.length ? `<section class="box"><h2>Ranks</h2><ul class="mini">${ranks.map(p => `<li ${tone(p.art)}><span class="crop">${Art.pic(p.art)}</span><a class="t" href="#store">${esc(p.name)}</a><b>${money(p.price)}</b></li>`).join('')}</ul><a class="btn go" href="#store">Visit the store</a></section>` : ''}
-      ${s.discord ? `<section class="box"><h2>Discord</h2><p>Chat with the community and get news first.</p><a class="btn" href="${esc(s.discord)}" target="_blank" rel="noopener">Join our Discord</a></section>` : ''}</aside></div></section>`);
-    if (!DEMO) api('GET', '/status').then(({ players }) => { const e = $('#status'); if (e && players) e.textContent = `${plural(players.online, 'player')} online right now`; }).catch(() => {});
+    const s = site.settings, { news } = await api('GET', '/news');
+    draw(`<div class="wrap head"><div><h1>Welcome to ${esc(s.name)}</h1><p class="soft">${esc(s.tagline)}</p></div></div>
+      ${site.fresh ? '<div class="wrap"><div class="note row"><span><strong>This site has no owner yet.</strong> The first account registered gets full control, so register yours now.</span><button class="go push" data-act="register">Register</button></div></div>' : ''}
+      <div class="wrap cols"><div>${news.map((n, i) => { const cd = /\[countdown [^\]]+\]/.exec(n.body), words = n.body.replace(/\[countdown [^\]]+\]/g, '').replace(/[*`>]/g, '').replace(/\s+/g, ' ').trim(); return `<article class="news"><a class="shot" href="#t-${n.id}" tabindex="-1" aria-hidden="true"><canvas class="scene" data-seed="${n.id % 9 + 1}"></canvas></a><div class="in"><h2><a href="#t-${n.id}">${esc(n.title)}</a></h2><div class="row small soft">${Art.face(n.author)}<span>${who(n.user_id, n.author)}, ${time(n.created)}</span></div>${cd ? format(cd[0]) : ''}<p>${esc(words.length > 230 ? words.slice(0, words.lastIndexOf(' ', 230)).replace(/[.,;:!?]+$/, '') + '…' : words)}</p><div class="row"><a class="btn go" href="#t-${n.id}">Keep reading</a><span class="soft">${plural(n.replies, 'comment')}</span></div></div></article>`; }).join('') || '<p class="note">No news yet.</p>'}<p><a class="btn" href="#b-announcements">All news</a></p></div>
+      <aside class="side">${loginBox()}${staffOnline()}${latest()}${membersOnline()}${numbers()}</aside></div>`);
+  },
+  async staff() {
+    const { staff, top } = await api('GET', '/members'), team = r => staff.filter(x => x.role === r);
+    draw(`${head('Staff', 'The people who look after the server and these forums.')}<div class="wrap cols"><div>${[['owner', 'Owner'], ['admin', 'Admins'], ['mod', 'Moderators']].filter(([k]) => team(k).length).map(([k, l]) => `<section class="team"><h2>${l}</h2><div>${team(k).map(u => `<a href="#u-${u.id}">${Art.face(u.name)}<b>${esc(u.name)}</b>${role(u.role)}</a>`).join('')}</div></section>`).join('') || '<p class="note">No staff yet.</p>'}</div>
+      <aside class="side"><section class="box"><h2>Top members</h2><ol class="mini">${top.map(u => `<li>${Art.face(u.name)}<div><a class="t" href="#u-${u.id}">${esc(u.name)}</a><span class="small soft">${plural(u.likes, 'like')}</span></div><b>${plural(u.posts, 'post')}</b></li>`).join('')}</ol></section></aside></div>`);
+  },
+  async vote() {
+    const l = site.settings.votes.split('\n').filter(v => /^https:\/\//.test(v));
+    draw(`${head('Vote', 'Voting is free and helps new players find us.')}<div class="wrap pad">${l.length ? `<ul class="list">${l.map((v, i) => `<li><span class="tile" style="--c:#8a6212">${i + 1}</span><div><strong>${esc(v.slice(8).split('/')[0].replace(/^www\./, ''))}</strong></div><a class="btn go" href="${esc(v)}" target="_blank" rel="noopener">Vote</a></li>`).join('')}</ul>` : '<p class="note">No vote sites yet.</p>'}</div>`);
   },
   async forums() {
     const groups = [...new Set(site.boards.map(b => b.grp))], col = { Server: '#c4472c', Community: '#17717c', Help: '#8a6212' };
-    draw(`${head('Forums', '', '', '<a class="btn go" href="#new">New thread</a>')}<div class="band"><div class="wrap cols"><div class="boards">
+    draw(`${head('Forums', '', '', '<a class="btn go" href="#new">New thread</a>')}<div class="wrap cols"><div class="boards">
       ${groups.map(g => `<section style="--c:${col[g] || '#17717c'}"><h2>${esc(g)}</h2><ul>${site.boards.filter(b => b.grp === g).map(b => `<li>${tile(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a><div class="soft">${esc(b.about)}</div></div><div class="num"><b>${b.threads}</b>${b.threads === 1 ? 'thread' : 'threads'}</div><div class="num"><b>${b.posts}</b>${b.posts === 1 ? 'post' : 'posts'}</div><div class="last small">${b.latest ? `${Art.face(b.latest.last)}<div><a href="#t-${b.latest.id}">${esc(b.latest.title)}</a><span class="soft">${esc(b.latest.last)}, ${time(b.latest.bumped)}</span></div>` : '<span class="soft">No threads yet</span>'}</div></li>`).join('')}</ul></section>`).join('')}</div>
-      <aside class="side"><section class="box"><h2>Search</h2>${search()}</section>${latest()}<section class="box"><h2>Forum numbers</h2><dl>${[['Members', site.members], ['Threads', site.boards.reduce((a, b) => a + b.threads, 0)], ['Posts', site.boards.reduce((a, b) => a + b.posts, 0)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v.toLocaleString()}</dd></div>`).join('')}</dl></section></aside></div></div>`);
+      <aside class="side"><section class="box"><h2>Search</h2>${search()}</section>${loginBox()}${latest()}${staffOnline()}${membersOnline()}${numbers()}</aside></div>`);
   },
   async board(slug) {
     const q = view.q ||= { page: 1, sort: 'active' };
     const d = await api('GET', `/boards/${encodeURIComponent(slug)}?page=${q.page}&sort=${q.sort}`), b = d.board, can = !b.staff_only || level() > 1;
-    draw(`${head(esc(b.name), esc(b.about), '<a href="#forums">Forums</a>', can ? `<a class="btn go" href="#new-${esc(b.slug)}">New thread</a>` : '')}<div class="band"><div class="wrap">
+    draw(`${head(esc(b.name), esc(b.about), '<a href="#forums">Forums</a>', can ? `<a class="btn go" href="#new-${esc(b.slug)}">New thread</a>` : '')}<div class="pad"><div class="wrap">
       <div class="tools">${search()}<label class="row push" style="gap:8px">Sort <select id="sort" data-on="sort" style="margin:0">${[['active', 'Latest reply'], ['new', 'Newest thread'], ['replies', 'Most replies']].map(([v, l]) => `<option value="${v}" ${q.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       ${d.threads.length ? threadList(d.threads) : `<div class="empty"><h3>${b.private ? 'You have no appeals' : 'No threads here yet'}</h3>${can ? `<a class="btn go" href="#new-${esc(b.slug)}">Start the first one</a>` : ''}</div>`}${pager('board', d.page, d.pages)}</div></div>`);
   },
   async thread(id) {
     const q = view.q ||= { page: 1 };
     const d = await api('GET', `/threads/${id}?page=${q.page}`), t = d.thread; q.page = d.page; view.data = d;
-    draw(`${head(esc(t.title), '', `<a href="#forums">Forums</a> / <a href="#b-${esc(t.slug)}">${esc(t.board)}</a>`)}<div class="band"><div class="wrap">
+    draw(`${head(esc(t.title), '', `<a href="#forums">Forums</a> / <a href="#b-${esc(t.slug)}">${esc(t.board)}</a>`)}<div class="pad"><div class="wrap">
       ${d.mod ? `<div class="tools"><button data-act="flag" data-k="pinned">${t.pinned ? 'Unpin' : 'Pin'}</button><button data-act="flag" data-k="locked">${t.locked ? 'Unlock' : 'Lock'}</button><label class="row" style="gap:8px">Move to <select id="move" data-on="move" style="margin:0">${site.boards.map(b => `<option value="${esc(b.slug)}" ${b.slug === t.slug ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label></div>` : ''}
       ${d.posts.map(p => `<article class="post" id="p${p.id}"><aside>${Art.face(p.author)}${who(p.user_id, p.author)}${role(p.role)}<span class="soft small">${plural(p.count, 'post')}</span></aside><div class="in"><div class="small soft">${time(p.created)}${p.edited ? ', edited' : ''}</div><div class="body">${format(p.body)}</div>
         <div class="acts"><button class="bare ${p.liked ? 'on' : ''}" data-act="like" data-id="${p.id}" aria-pressed="${!!p.liked}">Like${p.likes ? ` (${p.likes})` : ''}</button>${d.canReply ? `<button class="bare" data-act="quote" data-id="${p.id}">Quote</button>` : ''}${p.mine ? `<button class="bare" data-act="edit" data-id="${p.id}">Edit</button><button class="bare" data-act="del" data-id="${p.id}">Delete</button>` : ''}${site.me && site.me.id !== p.user_id ? `<button class="bare" data-act="report" data-id="${p.id}">Report</button>` : ''}</div></div></article>`).join('')}
@@ -109,30 +128,30 @@ const pages = {
   },
   async compose(slug) {
     const open = site.boards.filter(b => !b.staff_only || level() > 1);
-    draw(`${head('New thread', '', '<a href="#forums">Forums</a>')}<div class="band"><div class="wrap" style="max-width:820px">${site.me ? `<form data-form="thread"><label>Board<select id="new-board" name="board">${open.map(b => `<option value="${esc(b.slug)}" ${b.slug === (slug || 'general') ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label><label>Title<input id="new-title" name="title" maxlength="100" required></label><label>Post<textarea id="new-body" name="body" maxlength="10000" style="min-height:260px" required></textarea></label><p class="small soft">**bold**, *italic*, \`code\`, &gt; quote. Links work on their own.</p><p class="err" role="alert"></p><div><button class="go">Post thread</button></div></form>` : signIn('Sign in to start a thread.')}</div></div>`);
+    draw(`${head('New thread', '', '<a href="#forums">Forums</a>')}<div class="pad"><div class="wrap" style="max-width:820px">${site.me ? `<form data-form="thread"><label>Board<select id="new-board" name="board">${open.map(b => `<option value="${esc(b.slug)}" ${b.slug === (slug || 'general') ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label><label>Title<input id="new-title" name="title" maxlength="100" required></label><label>Post<textarea id="new-body" name="body" maxlength="10000" style="min-height:260px" required></textarea></label><p class="small soft">**bold**, *italic*, \`code\`, &gt; quote. Links work on their own.</p><p class="err" role="alert"></p><div><button class="go">Post thread</button></div></form>` : signIn('Sign in to start a thread.')}</div></div>`);
   },
   async search() {
     const q = view.q ||= { text: view.text || '' };
     const d = q.text.length > 1 ? await api('GET', '/search?q=' + encodeURIComponent(q.text)) : null;
-    draw(`${head('Search', '', '<a href="#forums">Forums</a>')}<div class="band"><div class="wrap"><div class="tools">${search(q.text)}</div>${!d ? '<p class="note">Type at least two letters.</p>' : d.threads.length ? threadList(d.threads, true) : `<div class="empty"><h3>Nothing matches “${esc(q.text)}”</h3><p>Try a shorter word.</p></div>`}</div></div>`);
+    draw(`${head('Search', '', '<a href="#forums">Forums</a>')}<div class="pad"><div class="wrap"><div class="tools">${search(q.text)}</div>${!d ? '<p class="note">Type at least two letters.</p>' : d.threads.length ? threadList(d.threads, true) : `<div class="empty"><h3>Nothing matches “${esc(q.text)}”</h3><p>Try a shorter word.</p></div>`}</div></div>`);
   },
   async store() {
     await loadProducts();
     const q = view.q ||= { cat: '' }, cats = [...new Set(products.map(p => p.category))], count = c => products.filter(p => !c || p.category === c).length;
     const shown = cats.filter(c => !q.cat || c === q.cat), n = cart.reduce((a, i) => a + i.qty, 0), sum = cart.reduce((a, i) => a + i.qty * (products.find(p => p.id === i.id)?.price || 0), 0);
-    draw(`${head('Store', 'Everything here is for looks or shared with everyone online. Nothing sold makes a player stronger.')}<div class="band"><div class="wrap shop"><aside class="side"><section class="box"><h2>Categories</h2><div class="cats">${['', ...cats].map(c => `<button data-act="cat" data-k="${esc(c)}" aria-pressed="${q.cat === c}">${esc(c || 'Everything')}<span>${count(c)}</span></button>`).join('')}</div></section>
-      <section class="box"><h2>Your cart</h2><p id="cart-sum">${cartLine(n, sum)}</p><button class="go" data-act="cart">View cart</button></section></aside>
+    draw(`${head('Store', 'Everything here is for looks or shared with everyone online. Nothing sold makes a player stronger.')}<div class="pad"><div class="wrap shop"><aside class="side"><section class="box"><h2>Categories</h2><div class="cats">${['', ...cats].map(c => `<button data-act="cat" data-k="${esc(c)}" aria-pressed="${q.cat === c}">${esc(c || 'Everything')}<span>${count(c)}</span></button>`).join('')}</div></section>
+      <section class="box"><h2>Your cart</h2><p id="cart-sum">${cartLine(n, sum)}</p><button class="go" data-act="cart">View cart</button></section><section class="box help"><h2>Need help?</h2><p>Problem with a purchase? Post in Bug reports or ask a staff member in game.</p><a class="btn" href="#b-bugs">Get support</a></section></aside>
       <div>${shown.map(c => { const l = products.filter(p => p.category === c), r = l.filter(p => /^tower/.test(p.art)), g = l.filter(p => !/^tower/.test(p.art)); return `<section class="shelf"><h2>${esc(c)}</h2>${r.length ? `<div class="ranks">${r.map(rank).join('')}</div>` : ''}${g.length ? `<div class="goods">${g.map(good).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty"><h3>The store is empty</h3><p>Check back soon.</p></div>'}</div></div></div>`);
   },
-  async thanks() { cart = []; saveCart(); draw(`${head('Thank you', 'Your items arrive in game once Tebex confirms the payment, usually within a few minutes. Your receipt comes by email from Tebex.')}<div class="band"><div class="wrap"><a class="btn go" href="#forums">Back to the forums</a></div></div>`); },
+  async thanks() { cart = []; saveCart(); draw(`${head('Thank you', 'Your items arrive in game once Tebex confirms the payment, usually within a few minutes. Your receipt comes by email from Tebex.')}<div class="pad"><div class="wrap"><a class="btn go" href="#forums">Back to the forums</a></div></div>`); },
   async user(id) {
     const { user: u, threads } = await api('GET', '/users/' + id);
-    draw(`${head(esc(u.name), `${ROLE[u.role]}${u.banned ? ', suspended' : ''}. Joined ${new Date(u.created).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}. ${plural(u.posts, 'post')}, ${plural(u.likes, 'like')} received.`)}<div class="band"><div class="wrap cols"><div><div class="top"><h2>Threads</h2></div>${threads.length ? threadList(threads, true) : '<p class="note">No threads yet.</p>'}</div><div><div class="top"><h2>About</h2></div><div style="width:140px;margin-bottom:16px">${Art.face(u.name)}</div><div class="body">${u.bio ? format(u.bio) : '<p class="soft">Nothing written yet.</p>'}</div></div></div></div>`);
+    draw(`${head(esc(u.name), `${ROLE[u.role]}${u.banned ? ', suspended' : ''}. Joined ${new Date(u.created).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}. ${plural(u.posts, 'post')}, ${plural(u.likes, 'like')} received.`)}<div class="pad"><div class="wrap cols"><div><div class="top"><h2>Threads</h2></div>${threads.length ? threadList(threads, true) : '<p class="note">No threads yet.</p>'}</div><div><div class="top"><h2>About</h2></div><div style="width:140px;margin-bottom:16px">${Art.face(u.name)}</div><div class="body">${u.bio ? format(u.bio) : '<p class="soft">Nothing written yet.</p>'}</div></div></div></div>`);
   },
   async account() {
-    if (!site.me) { draw(`${head('Your account')}<div class="band"><div class="wrap">${signIn('Sign in to see your account and past orders.')}</div></div>`); return; }
+    if (!site.me) { draw(`${head('Your account')}<div class="pad"><div class="wrap">${signIn('Sign in to see your account and past orders.')}</div></div>`); return; }
     const { orders } = await api('GET', '/orders');
-    draw(`${head(esc(site.me.name), '', '', `<div class="row"><a class="btn" href="#u-${site.me.id}">View profile</a><button data-act="logout">Sign out</button></div>`)}<div class="band"><div class="wrap cols"><div><div class="top"><h2>Order history</h2></div>${orders.length ? orderList(orders) : '<div class="empty"><h3>No orders yet</h3><a class="btn go" href="#store">Go to the store</a></div>'}</div>
+    draw(`${head(esc(site.me.name), '', '', `<div class="row"><a class="btn" href="#u-${site.me.id}">View profile</a><button data-act="logout">Sign out</button></div>`)}<div class="pad"><div class="wrap cols"><div><div class="top"><h2>Order history</h2></div>${orders.length ? orderList(orders) : '<div class="empty"><h3>No orders yet</h3><a class="btn go" href="#store">Go to the store</a></div>'}</div>
       <div style="display:grid;gap:36px"><form data-form="bio"><h2>About you</h2><label>Shown on your profile<textarea id="bio" name="bio" maxlength="300">${esc(site.me.bio)}</textarea></label><p class="err" role="alert"></p><div><button class="go">Save</button></div></form>
       ${DEMO ? '' : `<form data-form="password"><h2>Change password</h2><label>Current password<input id="pw-old" name="old" type="password" autocomplete="current-password" required></label><label>New password, at least 8 characters<input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><div><button>Change password</button></div></form>`}</div></div></div>`);
   },
@@ -146,9 +165,9 @@ const pages = {
       players: () => `<form class="tools" data-form="find" style="display:flex"><input id="find" name="q" value="${esc(q.find)}" placeholder="Username" aria-label="Find a player" style="max-width:300px"><button>Find</button></form><ul class="adm">${d.users.map(u => `<li><div class="row">${Art.face(u.name).replace('class="face"', 'class="face" width="36" height="36"')}${who(u.id, u.name)}${role(u.role)}${u.banned ? '<span class="tag">Suspended</span>' : ''}</div>${lv[u.role] < level() ? `${boss ? `<select data-on="role" data-id="${u.id}" aria-label="Role for ${esc(u.name)}">${['player', 'mod', 'admin'].filter(r => lv[r] < level()).map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select><button data-act="reset" data-id="${u.id}" data-name="${esc(u.name)}">Reset password</button>` : ''}<button data-act="ban" data-id="${u.id}" data-v="${u.banned ? 0 : 1}">${u.banned ? 'Lift suspension' : 'Suspend'}</button>` : ''}</li>`).join('')}</ul>`,
       products: () => `<div class="tools"><button class="go" data-act="product">Add a product</button></div><ul class="adm">${d.products.map(p => `<li><div class="row"><span style="width:40px">${Art.pic(p.art)}</span><span><strong>${esc(p.name)}</strong> ${p.hidden ? '<span class="tag">Hidden</span>' : ''}<br><span class="soft">${esc(p.category)}, ${money(p.price)}${p.tebex_id ? `, Tebex package ${esc(p.tebex_id)}` : ', not linked to Tebex'}</span></span></div><button data-act="product" data-id="${p.id}">Edit</button></li>`).join('')}</ul>`,
       orders: () => `<p class="soft" style="margin-bottom:16px">Paid orders, refunds and deliveries are tracked in your Tebex panel. This list shows checkouts started here.</p>${d.orders.length ? orderList(d.orders) : '<div class="empty"><h3>No orders yet</h3></div>'}`,
-      settings: () => { const s = site.settings; return `<form data-form="settings" style="max-width:640px"><label>Server name<input id="set-name" name="name" value="${esc(s.name)}" maxlength="40" required></label><label>Server IP players copy<input id="set-ip" name="ip" value="${esc(s.ip)}" maxlength="100" required></label><label>Tagline<input id="set-tag" name="tagline" value="${esc(s.tagline)}" maxlength="160" required></label><label>Discord invite link, optional<input id="set-discord" name="discord" value="${esc(s.discord)}" placeholder="https://discord.gg/…"></label><label>Store currency<input id="set-cur" name="currency" value="${esc(s.currency)}" maxlength="3" required></label><p class="err" role="alert"></p><div><button class="go">Save settings</button></div></form>`; },
+      settings: () => { const s = site.settings; return `<form data-form="settings" style="max-width:640px"><label>Server name<input id="set-name" name="name" value="${esc(s.name)}" maxlength="40" required></label><label>Server IP players copy<input id="set-ip" name="ip" value="${esc(s.ip)}" maxlength="100" required></label><label>Tagline<input id="set-tag" name="tagline" value="${esc(s.tagline)}" maxlength="160" required></label><label>Discord invite link, optional<input id="set-discord" name="discord" value="${esc(s.discord)}" placeholder="https://discord.gg/…"></label><label>Vote site links, one on each line, optional<textarea id="set-votes" name="votes" maxlength="1000" style="min-height:90px">${esc(s.votes)}</textarea></label><label>About us, shown at the bottom of every page<textarea id="set-about" name="about" maxlength="600" style="min-height:90px">${esc(s.about)}</textarea></label><label>Store currency<input id="set-cur" name="currency" value="${esc(s.currency)}" maxlength="3" required></label><p class="err" role="alert"></p><div><button class="go">Save settings</button></div></form>`; },
     };
-    draw(`${head('Staff room')}<div class="band"><div class="wrap"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-k="${k}" aria-pressed="${q.tab === k}">${l}</button>`).join('')}</div>${body[q.tab]()}</div></div>`);
+    draw(`${head('Manage the site')}<div class="pad"><div class="wrap"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-k="${k}" aria-pressed="${q.tab === k}">${l}</button>`).join('')}</div>${body[q.tab]()}</div></div>`);
   },
 };
 const search = (v = '') => `<form data-form="search" role="search"><input id="q" name="q" value="${esc(v)}" placeholder="Search threads and posts" aria-label="Search the forums" minlength="2" maxlength="60" required><button>Search</button></form>`;
@@ -156,6 +175,10 @@ const buy = p => { const n = cart.find(i => i.id === p.id)?.qty; return `<button
 const rank = p => `<article class="rank" ${tone(p.art)}><h3>${esc(p.name)}</h3><div class="pic"><span class="name">[${esc(p.name)}] ${esc(site.me?.name || 'You')}</span>${Art.pic(p.art)}</div><div class="in"><p>${esc(p.about)}</p><ul>${p.perks.split('\n').filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul><span class="price">${money(p.price)}</span>${buy(p)}</div></article>`;
 const good = p => `<article class="good" ${tone(p.art)}><div class="pic">${Art.pic(p.art)}</div><div class="in"><h3>${esc(p.name)}</h3><p>${esc(p.about)}</p>${p.perks ? `<p class="soft">${esc(p.perks.split('\n').join(', '))}</p>` : ''}<div class="row"><span class="price">${money(p.price)}</span>${buy(p)}</div></div></article>`;
 const cartLine = (n, sum) => n ? `${plural(n, 'item')}, <b>${money(sum)}</b>` : 'Nothing in it yet.';
+const loginBox = () => site.me || DEMO ? '' : `<section class="box"><h2>Log in</h2><form data-form="login"><label>Username<input id="s-name" name="name" autocomplete="username" autocapitalize="none" maxlength="16" required></label><label>Password<input id="s-pass" name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="go">Log in</button></form></section>`;
+const staffOnline = () => { const l = site.online.filter(u => u.role !== 'player'); return `<section class="box"><h2>Staff online</h2>${l.length ? `<ul class="mini">${l.map(u => `<li>${Art.face(u.name)}<div><a class="t" href="#u-${u.id}">${esc(u.name)}</a><span class="small soft">${ROLE[u.role]}</span></div></li>`).join('')}</ul>` : '<p class="soft">No staff on the site right now.</p>'}</section>`; };
+const membersOnline = () => `<section class="box"><h2>Members online</h2><p>${site.online.map(u => who(u.id, u.name)).join(', ') || '<span class="soft">Nobody signed in right now.</span>'}</p></section>`;
+const numbers = () => `<section class="box"><h2>Forum statistics</h2><dl>${[['Threads', site.boards.reduce((a, b) => a + b.threads, 0).toLocaleString()], ['Posts', site.boards.reduce((a, b) => a + b.posts, 0).toLocaleString()], ['Members', site.members.toLocaleString()], ...(site.newest ? [['Latest member', who(site.newest.id, site.newest.name)]] : [])].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`;
 const latest = () => `<section class="box"><h2>Latest posts</h2><ul class="mini">${site.latest.slice(0, 5).map(t => `<li>${Art.face(t.last)}<div><a class="t" href="#t-${t.id}">${esc(t.title)}</a><span class="small soft">${esc(t.last)}, ${time(t.bumped)}</span></div></li>`).join('')}</ul></section>`;
 const orderList = l => `<ul class="adm">${l.map(o => `<li><div><strong>${o.items.map(i => `${i.qty > 1 ? i.qty + ' × ' : ''}${esc(i.name)}`).join(', ')}</strong><div class="soft">For ${esc(o.player)}, ${time(o.created)}</div></div><span class="tag">${o.status === 'test' ? 'Test order, not charged' : 'Sent to Tebex checkout'}</span><strong>${(o.total / 100).toFixed(2)} ${esc(o.currency)}</strong></li>`).join('')}</ul>`;
 async function loadProducts() { products = (await api('GET', '/products')).products; const n = cart.length; cart = cart.filter(i => products.some(p => p.id === i.id)); if (n !== cart.length) saveCart(); }
@@ -168,12 +191,12 @@ const isDraft = id => /^(reply-\d+|new-title|new-body)$/.test(id);
 function draw(html) {
   main.innerHTML = html;
   for (const e of main.querySelectorAll('input[id],textarea[id]')) if (isDraft(e.id) && drafts[e.id]) e.value = drafts[e.id];
-  paint();
+  paint(main);
   document.title = [$('h1', main)?.textContent.trim(), site.settings.name].filter((v, i, a) => v && a.indexOf(v) === i).join(' - ');
 }
-const paint = () => { for (const c of main.querySelectorAll('canvas.scene')) Art.scene(c, !!c.dataset.strip); };
+const paint = (root = document) => { for (const c of root.querySelectorAll('canvas.scene')) Art.scene(c, +c.dataset.seed); };
 let paintTimer, wideWas = innerWidth;
-addEventListener('resize', () => { if (innerWidth === wideWas) return; wideWas = innerWidth; clearTimeout(paintTimer); paintTimer = setTimeout(paint, 150); });
+addEventListener('resize', () => { if (innerWidth === wideWas) return; wideWas = innerWidth; clearTimeout(paintTimer); paintTimer = setTimeout(() => paint(), 150); });
 
 async function show(fresh) {
   const my = ++turn, h = location.hash.slice(1) || 'home';
@@ -188,7 +211,7 @@ async function show(fresh) {
   } catch (e) {
     if (my !== turn) return;
     if (!site) { main.innerHTML = `<div class="wrap wait"><p>${esc(e.message)}</p><p><button data-act="retry">Try again</button></p></div>`; return; }
-    draw(`${head("This page won't open", esc(e.message))}<div class="band"><div class="wrap"><a class="btn go" href="#forums">Go to the forums</a></div></div>`);
+    draw(`${head("This page won't open", esc(e.message))}<div class="pad"><div class="wrap"><a class="btn go" href="#forums">Go to the forums</a></div></div>`);
   }
   if (fresh) scrollTo(0, 0);
 }
@@ -220,6 +243,7 @@ function productForm(p = { category: 'Cosmetics', name: '', about: '', perks: ''
 const findPost = id => view.data.posts.find(p => p.id === +id);
 const done = async (msg) => { dlg.close(); await show(); if (msg) toast(msg); };
 const acts = {
+  join() { const s = site.settings; open('Join the server', `<ol class="steps"><li>Open Minecraft and choose Multiplayer.</li><li>Choose Add Server and paste this address: <strong>${esc(s.ip)}</strong></li><li>Save it, pick ${esc(s.name)} from the list and join.</li></ol><button class="go" data-act="copy">Copy the IP</button>`); },
   skip: () => main.focus(), retry: () => show(), login: () => auth('login'), register: () => auth('register'), close: () => dlg.close(), cart: showCart,
   async copy() { const t = site.settings.ip; try { await navigator.clipboard.writeText(t); toast(`Copied ${t}`); } catch { getSelection().selectAllChildren($('#ip')); toast('Press Ctrl+C or hold to copy the IP'); } },
   page: e => { view.q.page = +e.dataset.n; return show(true); },

@@ -34,19 +34,22 @@ Until this is done, checkout saves test orders and charges nothing.
 
 1. Create a store at [tebex.io](https://www.tebex.io), install its plugin on your server, and make a package for each product.
 2. Put the public token and private key from Tebex in `.env`, then restart.
-3. On the site, open Staff, Products, Edit, and fill in each Tebex package ID. Prices then come from Tebex.
+3. On the site, open Manage, Products, Edit, and fill in each Tebex package ID. Prices then come from Tebex.
 4. Buy something cheap yourself before you announce it.
 
 ## Change things
 
-Staff, Settings: name, server IP, tagline, Discord link, currency. Staff, Products: everything in the store.
+Manage, Settings: name, server IP, tagline, Discord link, vote links, About us text, currency. Manage, Products: everything in the store.
+News on the home page is whatever staff post in Announcements. For a live countdown, put this on its own line in
+the post (the time is UTC): `[countdown 2027-01-31 18:00]`
+
 Boards are in the `boards` table of the database; the starting list is `BOARDS` in `public/core.js`.
 
 ## Good to know
 
 - Registering doesn't prove someone owns that Minecraft username. Check in game before giving anyone a staff role.
 - Everything is stored in `data/`. Back that folder up. Stop the site first, or copy all the files in it together.
-- There is no email, so an admin resets forgotten passwords from Staff, Players.
+- There is no email, so an admin resets forgotten passwords from Manage, Players.
 - Ban appeals can be read only by their author and staff.
 - Mojang doesn't allow selling gameplay advantages or capes. The sample products are cosmetic or shared with everyone. Read the [Minecraft usage guidelines](https://www.minecraft.net/en-us/usage-guidelines) before adding more.
 - `node --test` runs the tests.
