@@ -65,21 +65,28 @@ const threadRow = (t, showBoard) => `<li>${Art.face(t.author)}<div>${t.pinned ? 
 const threadList = (list, showBoard) => `<ul class="list">${list.map(t => threadRow(t, showBoard)).join('')}</ul>`;
 const signIn = (why) => `<div class="note row"><span>${why}</span><button class="go push" data-act="login">Sign in</button></div>`;
 
+// A picture for each news post: a scene, the headline in block letters, a player and the IP.
+function poster(n, big) {
+  const lines = []; for (const w of n.title.split(/[:|(–-]/)[0].trim().split(/\s+/)) { const l = lines.at(-1); if (l && (l + ' ' + w).length <= 11) lines[lines.length - 1] = l + ' ' + w; else if (lines.length < 3) lines.push(w); }
+  return `<div class="poster" aria-hidden="true"><canvas class="scene" data-seed="${n.id % 9 + 1}"></canvas><div class="words">${lines.map(l => Art.wordmark(l) || `<span class="plain">${esc(l)}</span>`).join('')}</div><div class="man">${Art.pic('tower' + (n.id % 3 + 1))}</div><p>Join: <b>${esc(site.settings.ip)}</b></p></div>`;
+}
 const GLYPHS = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3.500v17l14-8.500z"/></svg>', chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18v13h-9l-5 4v-4H3zM7 9v3h3V9zm7 0v3h3V9z" fill-rule="evenodd"/></svg>' };
 // ---------- frame
 function frame() {
   const here = (location.hash || '#home').slice(1), n = cart.reduce((a, i) => a + i.qty, 0), s = site.settings;
   const link = (h, label, on) => `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
-  $('#top').innerHTML = `<div class="wrap"><nav aria-label="Main">${link('home', 'Home', here === 'home')}${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here))}${link('store', 'Store', here === 'store')}${s.votes ? link('vote', 'Vote', here === 'vote') : ''}${link('staff', 'Staff', here === 'staff')}${link('b-rules', 'Rules', here === 'b-rules')}${level() > 1 ? link('admin', `Manage${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
-    <div class="me"><button class="bare" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="bare" data-act="login">Log in</button><button class="go" data-act="register">Sign up</button>'}</div></div>`;
-  const key = JSON.stringify([s.name, s.ip, s.discord, !!site.me]);
+  const store = `<a class="shop-pill" href="#store" ${here === 'store' ? 'aria-current="page"' : ''}>Store</a>`;
+  $('#top').innerHTML = `<div class="wrap"><nav aria-label="Main">${link('home', 'Home', here === 'home')}${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here) && here !== 'b-rules')}${s.votes ? link('vote', 'Vote', here === 'vote') : ''}${store}${link('staff', 'Staff', here === 'staff')}${link('b-rules', 'Rules', here === 'b-rules')}${level() > 1 ? link('admin', `Manage${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
+    <div class="me"><button class="bare" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="bare" data-act="login">Log in</button><button class="bare" data-act="register">Sign up</button>'}</div></div>`;
+  const key = JSON.stringify([s.name, s.ip, s.discord]);
   if ($('#banner').dataset.key !== key) {
     $('#banner').dataset.key = key;
-    $('#banner').innerHTML = `<canvas class="scene" data-seed="0" aria-hidden="true"></canvas><div class="wrap"><button class="side-link" data-act="copy">${GLYPHS.play}<span><b id="ip">${esc(s.ip)}</b><span id="status">Click to copy the IP</span></span></button><a class="logo" href="#home" aria-label="${esc(s.name)}, home">${mark()}</a>
-      ${s.discord ? `<a class="side-link flip" href="${esc(s.discord)}" target="_blank" rel="noopener">${GLYPHS.chat}<span><b>Our Discord</b><span>Click to join the chat</span></span></a>` : `<a class="side-link flip" href="#forums">${GLYPHS.chat}<span><b>Our forums</b><span>Come and say hello</span></span></a>`}</div>
-      <div class="play"><div class="wrap"><span>New here? You can be on the server in a minute.</span><button class="go" data-act="join">Play now</button></div></div>`;
+    $('#banner').innerHTML = `<canvas class="scene" data-seed="0" aria-hidden="true"></canvas><div class="wrap"><a class="logo" href="#home" aria-label="${esc(s.name)}, home">${mark()}</a>
+      <div class="play"><span>Learn how to join and start playing in a minute</span><button class="go" data-act="join">Play now</button></div>
+      <button class="pill" data-act="copy"><small>Click to copy the IP address</small><span class="bar"><b id="ip">${esc(s.ip)}</b><i id="status">Copy</i></span></button>
+      ${s.discord ? `<a class="pill flip" href="${esc(s.discord)}" target="_blank" rel="noopener"><small>Click to join</small><span class="bar"><i>${GLYPHS.chat}</i><b>Join our Discord</b></span></a>` : `<a class="pill flip" href="#forums"><small>Come and say hello</small><span class="bar"><i>${GLYPHS.chat}</i><b>Join the forums</b></span></a>`}</div>`;
     paint($('#banner'));
-    if (!DEMO) api('GET', '/status').then(({ players }) => { if (players) $('#status').textContent = `${plural(players.online, 'player')} online, click to copy`; }).catch(() => {});
+    if (!DEMO) api('GET', '/status').then(({ players }) => { if (players) { $('#status').textContent = players.online.toLocaleString(); $('#status').title = 'Players online'; } }).catch(() => {});
   }
   $('#foot').innerHTML = `<div class="wrap"><section><p class="logo">${mark()}</p><button class="bare" data-act="copy">${esc(s.ip)}, click to copy</button></section><section><h2>About us</h2><p>${esc(s.about)}</p></section><section><h2>Links</h2><nav aria-label="Footer"><a href="#forums">Forums</a><a href="#staff">Staff</a><a href="#b-rules">Rules</a><a href="#b-appeals">Ban appeals</a><a href="#b-bugs">Bug reports</a>${s.discord ? `<a href="${esc(s.discord)}" target="_blank" rel="noopener">Discord</a>` : ''}</nav></section><section><h2>Support us</h2><p>Every purchase helps keep the server running.</p><a class="btn go" href="#store">Visit store</a></section>
     <p class="legal">NOT AN OFFICIAL MINECRAFT WEBSITE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></div>`;
@@ -89,10 +96,11 @@ function frame() {
 const pages = {
   async home() {
     const s = site.settings, { news } = await api('GET', '/news');
-    draw(`<div class="wrap head"><div><h1>Welcome to ${esc(s.name)}</h1><p class="soft">${esc(s.tagline)}</p></div></div>
-      ${site.fresh ? '<div class="wrap"><div class="note row"><span><strong>This site has no owner yet.</strong> The first account registered gets full control, so register yours now.</span><button class="go push" data-act="register">Register</button></div></div>' : ''}
-      <div class="wrap cols"><div>${news.map((n, i) => { const cd = /\[countdown [^\]]+\]/.exec(n.body), words = n.body.replace(/\[countdown [^\]]+\]/g, '').replace(/[*`>]/g, '').replace(/\s+/g, ' ').trim(); return `<article class="news"><a class="shot" href="#t-${n.id}" tabindex="-1" aria-hidden="true"><canvas class="scene" data-seed="${n.id % 9 + 1}"></canvas></a><div class="in"><h2><a href="#t-${n.id}">${esc(n.title)}</a></h2><div class="row small soft">${Art.face(n.author)}<span>${who(n.user_id, n.author)}, ${time(n.created)}</span></div>${cd ? format(cd[0]) : ''}<p>${esc(words.length > 230 ? words.slice(0, words.lastIndexOf(' ', 230)).replace(/[.,;:!?]+$/, '') + '…' : words)}</p><div class="row"><a class="btn go" href="#t-${n.id}">Keep reading</a><span class="soft">${plural(n.replies, 'comment')}</span></div></div></article>`; }).join('') || '<p class="note">No news yet.</p>'}<p><a class="btn" href="#b-announcements">All news</a></p></div>
-      <aside class="side">${loginBox()}${staffOnline()}${latest()}${membersOnline()}${numbers()}</aside></div>`);
+    const short = b => { const out = []; let c = 0; for (const p of b.split(/\n{2,}/)) { if (c > 380) { out.push('…'); break; } out.push(p); c += p.length; } return out.join('\n\n'); };
+    draw(`<h1 class="sr">${esc(s.name)}</h1>${site.fresh ? '<div class="wrap" style="padding-top:20px"><div class="note row"><span><strong>This site has no owner yet.</strong> The first account registered gets full control, so register yours now.</span><button class="go push" data-act="register">Register</button></div></div>' : ''}
+      <div class="wrap cols first"><div>${news.length > 1 ? `<div class="trio">${news.slice(0, 3).map(n => `<a href="#t-${n.id}" aria-label="${esc(n.title)}">${poster(n)}<span>Posted ${new Date(n.created).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span></a>`).join('')}</div>` : ''}
+      ${news.map(n => { const d = new Date(n.created); return `<article class="news"><header><time class="date" datetime="${d.toISOString()}"><b>${d.getDate()}</b>${d.toLocaleDateString(undefined, { month: 'short' })}</time><div><h2><a href="#t-${n.id}">${esc(n.title)}</a></h2><p class="small soft">${who(n.user_id, n.author)}, ${time(n.created)}, ${plural(n.replies, 'comment')}</p></div></header><a href="#t-${n.id}" tabindex="-1" aria-hidden="true">${poster(n)}</a><div class="body">${format(short(n.body))}</div><a class="btn go" href="#t-${n.id}">Keep reading</a></article>`; }).join('') || '<p class="note">No news yet.</p>'}<p><a class="btn" href="#b-announcements">All news</a></p></div>
+      <aside class="side">${numbers()}${loginBox()}${staffOnline()}${latest()}${membersOnline()}</aside></div>`);
   },
   async staff() {
     const { staff, top } = await api('GET', '/members'), team = r => staff.filter(x => x.role === r);
@@ -106,7 +114,7 @@ const pages = {
   async forums() {
     const groups = [...new Set(site.boards.map(b => b.grp))], col = { Server: '#c4472c', Community: '#17717c', Help: '#8a6212' };
     draw(`${head('Forums', '', '', '<a class="btn go" href="#new">New thread</a>')}<div class="wrap cols"><div class="boards">
-      ${groups.map(g => `<section style="--c:${col[g] || '#17717c'}"><h2>${esc(g)}</h2><ul>${site.boards.filter(b => b.grp === g).map(b => `<li>${tile(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a><div class="soft">${esc(b.about)}</div></div><div class="num"><b>${b.threads}</b>${b.threads === 1 ? 'thread' : 'threads'}</div><div class="num"><b>${b.posts}</b>${b.posts === 1 ? 'post' : 'posts'}</div><div class="last small">${b.latest ? `${Art.face(b.latest.last)}<div><a href="#t-${b.latest.id}">${esc(b.latest.title)}</a><span class="soft">${esc(b.latest.last)}, ${time(b.latest.bumped)}</span></div>` : '<span class="soft">No threads yet</span>'}</div></li>`).join('')}</ul></section>`).join('')}</div>
+      ${groups.map(g => `<section style="--c:${col[g] || '#17717c'}"><h2>${esc(g)}</h2><ul>${site.boards.filter(b => b.grp === g).map(b => `<li><div class="node">${Art.pic(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a>${b.latest && Date.now() - b.latest.bumped < 1728e5 ? '<span class="new">New</span>' : ''}<p class="small soft">${esc(b.about)}</p><p class="small"><b>${b.threads}</b> <span class="soft">${b.threads === 1 ? 'thread' : 'threads'}</span> &nbsp;<b>${b.posts}</b> <span class="soft">${b.posts === 1 ? 'post' : 'posts'}</span></p></div></div><div class="last small">${b.latest ? `${Art.face(b.latest.last)}<div><a href="#t-${b.latest.id}">${esc(b.latest.title)}</a><span class="soft">${esc(b.latest.last)}, ${time(b.latest.bumped)}</span></div>` : `<span class="soft">${b.private ? 'Private' : 'No threads yet'}</span>`}</div></li>`).join('')}</ul></section>`).join('')}</div>
       <aside class="side"><section class="box"><h2>Search</h2>${search()}</section>${loginBox()}${latest()}${staffOnline()}${membersOnline()}${numbers()}</aside></div>`);
   },
   async board(slug) {
