@@ -1,0 +1,18 @@
+subprojects {
+    group = 'dev.vigil'
+    version = rootProject.version
+    apply plugin: 'java'
+
+    repositories {
+        mavenCentral()
+        maven { url = 'https://repo.codemc.io/repository/maven-releases/' }
+        maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        // Java 8 bytecode so the plugin loads on 1.8 servers. The Fabric module raises this.
+        options.release = 8
+        options.compilerArgs << '-Xlint:-options'
+    }
+}

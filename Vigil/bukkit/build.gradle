@@ -1,0 +1,22 @@
+evaluationDependsOn(':core')
+evaluationDependsOn(':packets')
+
+dependencies {
+    implementation project(':core')
+    implementation project(':packets')
+    compileOnly "com.github.retrooper:packetevents-api:${packetevents_version}"
+    compileOnly "net.kyori:adventure-api:${adventure_version}"
+    // The oldest supported API, so nothing newer can slip in unnoticed.
+    compileOnly('org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT') { transitive = false }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('plugin.yml') { expand version: project.version }
+}
+
+jar {
+    archiveBaseName = 'Vigil-Spigot-Paper-Folia'
+    from project(':core').sourceSets.main.output
+    from project(':packets').sourceSets.main.output
+}

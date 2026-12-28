@@ -1,0 +1,30 @@
+name: Vigil
+on:
+  push:
+    paths: ['Vigil/**', '.github/workflows/vigil.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: Vigil
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      # Separate steps, so a Fabric problem cannot hide a working plugin jar.
+      - run: bash ./gradlew -PskipFabric build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vigil-Spigot-Paper-Folia
+          path: Vigil/bukkit/build/libs/*.jar
+      - run: bash ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vigil-Fabric
+          path: Vigil/fabric/build/libs/*.jar

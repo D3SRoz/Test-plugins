@@ -1,0 +1,5 @@
+dependencies {
+    implementation project(':core')
+    compileOnly "com.github.retrooper:packetevents-api:${packetevents_version}"
+    compileOnly "net.kyori:adventure-api:${adventure_version}"
+}
