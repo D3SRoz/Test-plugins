@@ -1,0 +1,9 @@
+// No dependencies. The simulator is a plain main class, so checking needs no test framework.
+def simulate = tasks.register('simulate', JavaExec) {
+    description = 'Runs simulated legit players and cheaters through every check.'
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.vigil.core.DetectionTest'
+}
+tasks.named('test') { enabled = false }
+tasks.named('check') { dependsOn simulate }

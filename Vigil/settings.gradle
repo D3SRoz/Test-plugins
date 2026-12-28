@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'vigil'
+include 'core', 'packets', 'bukkit'
+// Only want the Spigot/Paper/Folia jar? Build with -PskipFabric
+if (!providers.gradleProperty('skipFabric').present) {
+    include 'fabric'
+}

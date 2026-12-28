@@ -1,0 +1,358 @@
+package dev.vigil.core;
+
+import java.util.Map;
+import java.util.function.Consumer;
+
+/** Plain main-method tests, so they run with nothing but a JDK: legit play must be silent, cheats must not. */
+public final class DetectionTest {
+    private static final int[] PROTOCOLS = {47, 340, 763, 776};
+    private static int passed, failed;
+
+    public static void main(String[] args) {
+        for (int protocol : PROTOCOLS) {
+            for (int seed = 1; seed <= 12; seed++) {
+                int s = seed;
+                legit("sprint-jump and strafe", protocol, seed, c -> roam(c, 2500));
+                legit("fight", protocol, seed, c -> fight(c, 3000, false));
+                legit("fight on a bad connection", protocol, seed, c -> {
+                    c.latency = 180 + 20 * s;
+                    c.jitter = 80;
+                    c.spike = 900;
+                    fight(c, 3000, false);
+                });
+                legit("long fall", protocol, seed, c -> {
+                    c.y = 180;
+                    c.ground = false;
+                    c.data.exemptMovement(20);
+                    run(c, 200);
+                });
+                legit("eating while walking", protocol, seed, c -> {
+                    for (int i = 0; i < 20; i++) {
+                        c.using = i % 2 == 0;
+                        run(c, 30);
+                    }
+                });
+                legit("standing still, then moving", protocol, seed, c -> {
+                    for (int i = 0; i < 10; i++) {
+                        c.forward = i % 2;
+                        run(c, 50);
+                    }
+                });
+            }
+            cheats(protocol);
+        }
+        geometry();
+        punishment();
+        settings();
+        System.out.println(passed + " passed, " + failed + " failed");
+        if (failed > 0) {
+            System.exit(1);
+        }
+    }
+
+    // ---- Scenarios ---------------------------------------------------------------------------------------
+
+    private static void run(SimulatedClient c, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            c.tick();
+        }
+    }
+
+    private static void roam(SimulatedClient c, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            if (i % 15 == 0) {
+                c.jump = c.random.nextBoolean();
+                c.strafe = c.random.nextInt(3) - 1;
+                c.forward = c.random.nextInt(5) == 0 ? 0 : 1;
+            }
+            c.mouse(c.random.nextGaussian() * 8, c.random.nextGaussian() * 2 - c.pitch * 0.05);
+            c.tick();
+        }
+    }
+
+    /** A human-ish 1v1: imperfect tracking, uneven clicks, knockback both ways. */
+    private static void fight(SimulatedClient c, int ticks, boolean botAim) {
+        double angle = 0;
+        double errorYaw = 0;
+        int nextClick = 0;
+        for (int i = 0; i < ticks; i++) {
+            angle += 0.06 + 0.04 * Math.sin(i / 23.0);
+            c.moveTarget(0.5 + 6 * Math.cos(angle), 0.5 + 6 * Math.sin(angle));
+            double dist = Math.hypot(c.tx - c.x, c.tz - c.z);
+            c.forward = dist > 2.4 ? 1 : 0;
+            c.jump = i % 60 < 8;
+            if (botAim) {
+                c.yaw = (float) (c.yaw + c.offsetTo(c.yawToTarget()) + c.random.nextGaussian() * 0.05);
+                c.pitch = (float) (12 + c.random.nextGaussian());
+            } else {
+                errorYaw = errorYaw * 0.85 + c.random.nextGaussian() * 2.5;
+                c.mouse(c.offsetTo(c.yawToTarget() + errorYaw) * (0.35 + 0.3 * c.random.nextDouble()),
+                        (12 - c.pitch) * 0.2 + c.random.nextGaussian());
+            }
+            if (i >= nextClick) {
+                nextClick = i + 1 + (int) Math.round(Math.abs(c.random.nextGaussian()) * 1.4)
+                        + (c.random.nextInt(25) == 0 ? 7 : 0);
+                Box box = new Box(c.tx - 0.3, c.ty, c.tz - 0.3, c.tx + 0.3, c.ty + 1.8, c.tz + 0.3)
+                        .grow(c.protocol <= 47 ? 0.1 : 0);
+                // The vanilla client only sends an attack when its own ray hits within three blocks.
+                if (box.rayDistance(c.x, c.y + 1.62, c.z, c.yaw, c.pitch) <= 3) {
+                    c.attack();
+                } else {
+                    c.swing();
+                }
+            }
+            if (i % 45 == 20) {
+                double away = Math.toRadians(c.yaw);
+                c.knockback(Math.sin(away) * 0.42, 0.3608, -Math.cos(away) * 0.42);
+            }
+            c.tick();
+        }
+    }
+
+    private static void cheats(int protocol) {
+        boolean accurate = protocol <= 47 || protocol >= 768;
+        cheat("hover", protocol, CheckType.FLY, c -> {
+            c.y = 80;
+            c.data.exemptMovement(10);
+            c.hoverDy = 0;
+            run(c, 80);
+        });
+        cheat("glide", protocol, CheckType.FLY, c -> {
+            c.y = 90;
+            c.data.exemptMovement(10);
+            c.hoverDy = -0.1;
+            run(c, 80);
+        });
+        cheat("speed +25%", protocol, CheckType.SPEED, c -> {
+            c.speedBoost = 1.25;
+            run(c, 100);
+        });
+        cheat("bunnyhop speed +20%", protocol, CheckType.SPEED, c -> {
+            c.jump = true;
+            c.speedBoost = 1.2;
+            run(c, 200);
+        });
+        cheat("nofall", protocol, CheckType.GROUND_SPOOF, c -> {
+            c.y = 180;
+            c.ground = false;
+            c.data.exemptMovement(10);
+            c.spoofGround = true;
+            run(c, 50);
+        });
+        cheat("noslow", protocol, CheckType.NOSLOW, c -> {
+            c.using = true;
+            c.noSlow = true;
+            run(c, 80);
+        });
+        cheat("step", protocol, CheckType.STEP, c -> {
+            c.extraMove(1.0, true);
+            run(c, 10);
+        });
+        cheat("timer 1.1x", protocol, CheckType.TIMER, c -> {
+            for (int i = 0; i < 300; i++) {
+                c.tick();
+                if (i % 10 == 0) {
+                    c.later(t -> {
+                        c.data.onMove(true, false, true, c.data.x + 0.05, c.data.y, c.data.z, 0, 0, t);
+                        c.data.onTickEnd(t);
+                    });
+                }
+            }
+        });
+        for (double kept : new double[]{0, 0.6}) {
+            cheat("vertical knockback " + (int) (kept * 100) + "%", protocol, CheckType.VELOCITY_VERTICAL, c -> {
+                c.kbVertical = kept;
+                knock(c);
+            });
+        }
+        cheat("horizontal knockback 0%", protocol, CheckType.VELOCITY_HORIZONTAL, c -> {
+            c.kbHorizontal = 0;
+            knock(c);
+        });
+        cheat("reach 3.4", protocol, CheckType.REACH, c -> reach(c, 3.4 + (protocol <= 47 ? 0.1 : 0)));
+        cheat("attacking behind", protocol, CheckType.HITBOX, c -> {
+            stand(c, 2);
+            c.yaw = 180;
+            attackEvery(c, 11, 12);
+        });
+        cheat("no swing", protocol, CheckType.KILLAURA_NOSWING, c -> {
+            c.forward = 0;
+            c.silentSwing = true;
+            attackEvery(c, 11, 5);
+        });
+        cheat("container aura", protocol, CheckType.KILLAURA_INVENTORY, c -> {
+            c.forward = 0;
+            c.data.containersOpen = 1;
+            attackEvery(c, 11, 2);
+        });
+        cheat("bot aim", protocol, CheckType.AIM_LOCK, c -> fight(c, 2400, true));
+        cheat("no mouse grid", protocol, CheckType.AIM_GCD, c -> fight(c, 900, true));
+        cheat("steady clicker", protocol, CheckType.CLICKER_STEADY, c -> {
+            c.forward = 0.0;
+            attackEvery(c, 2, 120);
+        });
+        cheat("40 cps", protocol, CheckType.CLICKER_CPS, c -> {
+            for (int i = 0; i < 80; i++) {
+                c.swing();
+                c.swing();
+                c.tick();
+            }
+        });
+        cheat("snap aura", protocol, CheckType.AIM_SNAP, c -> {
+            c.forward = 0;
+            stand(c, 2);
+            c.forward = 0.3;
+            for (int i = 0; i < 10; i++) {
+                c.yaw += i % 2 == 0 ? 90 : -90;
+                c.attack();
+                run(c, 8);
+            }
+        });
+        cheat("packet criticals", protocol, CheckType.CRITICALS, c -> {
+            c.forward = 0.3;
+            for (int i = 0; i < 12; i++) {
+                c.extraMove(0.0625, false);
+                c.extraMove(0, false);
+                c.attack();
+                run(c, 12);
+            }
+        });
+        cheat("scaffold", protocol, CheckType.PLACE_ROTATION, c -> {
+            for (int i = 0; i < 12; i++) {
+                c.later(t -> c.data.onPlace(1, (int) Math.floor(c.data.x), 63, (int) Math.floor(c.data.z) - 2));
+                run(c, 5);
+            }
+        });
+        cheat("far place", protocol, CheckType.PLACE_REACH, c -> {
+            c.later(t -> c.data.onPlace(1, (int) c.data.x + 8, 63, (int) c.data.z));
+            run(c, 10);
+        });
+        cheat("nuker", protocol, CheckType.BREAK_REACH, c -> {
+            c.later(t -> c.data.onDig(true, false, false, (int) c.data.x + 8, 63, (int) c.data.z));
+            run(c, 10);
+        });
+        cheat("bad pitch", protocol, CheckType.BAD_PACKETS, c -> {
+            c.later(t -> c.data.onMove(false, true, true, 0, 0, 0, 0, 120, t));
+            run(c, 10);
+        });
+        if (accurate) {
+            cheat("multi aura", protocol, CheckType.KILLAURA_MULTI, c -> {
+                c.attack();
+                c.later(t -> c.data.onAttack(78, t));
+                run(c, 10);
+            });
+            cheat("blink", protocol, CheckType.BLINK, c -> {
+                c.freezePackets = true;
+                run(c, 60);
+            });
+        }
+        if (protocol <= 47) {
+            cheat("autoblock", protocol, CheckType.AUTOBLOCK, c -> {
+                c.forward = 0;
+                for (int i = 0; i < 6; i++) {
+                    c.later(t -> c.data.onUseItem());
+                    c.attack();
+                    run(c, 11);
+                }
+            });
+        }
+    }
+
+    private static void knock(SimulatedClient c) {
+        c.forward = 0;
+        for (int i = 0; i < 8; i++) {
+            c.knockback(0.4, 0.3608, 0);
+            run(c, 30);
+        }
+    }
+
+    private static void reach(SimulatedClient c, double distance) {
+        stand(c, distance);
+        attackEvery(c, 11, 5);
+    }
+
+    /** Both players still, facing each other, with this gap between eye and hitbox. */
+    private static void stand(SimulatedClient c, double distance) {
+        c.forward = 0;
+        run(c, 40);
+        c.yaw = 0;
+        c.pitch = 0;
+        c.moveTarget(c.x, c.z + distance + 0.3);
+        run(c, 40);
+    }
+
+    private static void attackEvery(SimulatedClient c, int ticks, int times) {
+        for (int i = 0; i < times; i++) {
+            c.attack();
+            run(c, ticks);
+        }
+    }
+
+    // ---- Unit checks -------------------------------------------------------------------------------------
+
+    private static void geometry() {
+        Box box = Box.block(0, 0, 3);
+        check("ray distance", Math.abs(box.rayDistance(0.5, 0.5, 0, 0, 0) - 3) < 1e-9);
+        check("ray miss", Double.isInfinite(box.rayDistance(0.5, 0.5, 0, 180, 0)));
+        check("ray inside", box.rayDistance(0.5, 0.5, 3.5, 90, 0) == 0);
+        check("point distance", Math.abs(box.distance(0.5, 0.5, 0) - 3) < 1e-9);
+        check("traits", BlockTraits.of("cave_air") == BlockTraits.AIR && BlockTraits.of("STATIONARY_WATER") == BlockTraits.LIQUID
+                && (BlockTraits.of("oak_trapdoor") & BlockTraits.CLIMB) != 0 && BlockTraits.of("STONE") == BlockTraits.OTHER);
+    }
+
+    private static void punishment() {
+        SimulatedClient c = new SimulatedClient(47, 99);
+        c.engine.settings().punish = true;
+        for (int i = 0; i < 200; i++) {
+            c.data.flag(CheckType.REACH, 1, "test");
+        }
+        check("one check alone never punishes", !c.lastLog.startsWith("COMMAND"));
+        for (int i = 0; i < 20; i++) {
+            c.data.flag(CheckType.VELOCITY_VERTICAL, 1, "test");
+        }
+        check("two checks together punish", c.lastLog.equals("COMMAND kick Tester Unfair advantage"));
+        SimulatedClient off = new SimulatedClient(47, 98);
+        off.engine.settings().disable(CheckType.REACH);
+        off.data.flag(CheckType.REACH, 1, "test");
+        check("disabled check is silent", off.violations().isEmpty());
+    }
+
+    private static void settings() {
+        java.util.Properties p = new java.util.Properties();
+        try {
+            p.load(new java.io.StringReader(Settings.defaultFile()));
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        Settings s = Settings.parse(p);
+        check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
+                && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
+    }
+
+    // ---- Harness -----------------------------------------------------------------------------------------
+
+    private static void legit(String name, int protocol, int seed, Consumer<SimulatedClient> scenario) {
+        SimulatedClient c = new SimulatedClient(protocol, seed);
+        scenario.accept(c);
+        run(c, 40);
+        Map<CheckType, Double> v = c.violations();
+        check("legit " + name + " protocol=" + protocol + " seed=" + seed + " -> " + v + " " + c.lastLog, v.isEmpty());
+    }
+
+    private static void cheat(String name, int protocol, CheckType expected, Consumer<SimulatedClient> scenario) {
+        SimulatedClient c = new SimulatedClient(protocol, 7);
+        scenario.accept(c);
+        run(c, 20);
+        check("cheat " + name + " protocol=" + protocol + " expected " + expected + " got " + c.violations(),
+                c.data.level(expected) > 0);
+    }
+
+    private static void check(String name, boolean ok) {
+        if (ok) {
+            passed++;
+        } else {
+            failed++;
+            System.out.println("FAIL " + name);
+        }
+    }
+}
