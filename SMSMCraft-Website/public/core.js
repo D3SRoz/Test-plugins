@@ -186,6 +186,9 @@ function create(db, deps) {
         reports: staff(u) ? db.get('SELECT COUNT(*) n FROM reports WHERE closed=0').n : 0,
       };
     },
+    'GET /news': () => ({ news: db.all(`SELECT t.id, t.title, t.created, a.name author, a.id user_id, p.body, (SELECT COUNT(*)-1 FROM posts WHERE thread_id=t.id) replies
+      FROM threads t JOIN boards b ON b.id=t.board_id JOIN posts p ON p.id=(SELECT MIN(id) FROM posts WHERE thread_id=t.id) JOIN users a ON a.id=t.user_id
+      WHERE b.slug='announcements' ORDER BY t.created DESC, t.id DESC LIMIT 4`) }),
     'GET /boards/:id': (u, slug, q) => {
       const b = db.get('SELECT * FROM boards WHERE slug=?', [slug]) || fail(404, 'That board does not exist.');
       const page = pageNo(q.page);

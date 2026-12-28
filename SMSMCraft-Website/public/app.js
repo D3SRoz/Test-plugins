@@ -47,12 +47,12 @@ function format(src) {
 let toastTimer;
 function toast(msg) { $('#toast').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 4000); }
 // Each board, rank and product picture has its own colour.
-const TONE = { announcements: '#d93a2f', rules: '#2149d6', general: '#0a7aa5', introductions: '#b35c00', builds: '#0f7f57', trading: '#c2500f', suggestions: '#c92f78', bugs: '#6d47d6', appeals: '#55607a',
-  tower1: '#0f7f57', tower2: '#2149d6', tower3: '#c4312b', petal: '#6d47d6', ember: '#1b3cc9', fox: '#12a594', mushroom: '#ffcb30', rocket: '#2f73ee', cake: '#f0699f', chest: '#1fae74' };
-const TINT = { tower1: '#b4efcb', tower2: '#b9d6ff', tower3: '#ffc7c2' };
-const tone = k => `style="--c:${TONE[k] || '#2149d6'};--tint:${TINT[k] || '#b9d6ff'}"`;
+const TONE = { announcements: '#c4472c', rules: '#8a6212', general: '#17717c', introductions: '#2d7d4f', builds: '#2f6fb0', trading: '#a5532a', suggestions: '#8a6212', bugs: '#b03a4f', appeals: '#50666b',
+  tower1: '#3fae5f', tower2: '#3f86dd', tower3: '#e0503d', petal: '#2a6f77', ember: '#1d3f55', fox: '#2d7d6a', mushroom: '#e0a83a', rocket: '#2f6fb0', cake: '#d9705f', chest: '#2d7d4f' };
+const tone = k => `style="--c:${TONE[k] || '#17717c'}"`;
 const tile = b => `<span class="tile" ${tone(b)}>${Art.icon(b)}</span>`;
-const head = (title, about = '', crumb = '', side = '', key = '') => `<div class="head" ${tone(key)}><div class="wrap"><div>${crumb && `<p class="crumb">${crumb}</p>`}<h1>${title}</h1>${about && `<p>${about}</p>`}</div>${side}</div></div>`;
+const mark = () => Art.wordmark(site.settings.name) || `<span class="plain">${esc(site.settings.name)}</span>`;
+const head = (title, about = '', crumb = '', side = '') => `<div class="head"><canvas class="scene" data-strip="1" aria-hidden="true"></canvas><div class="wrap"><div>${crumb && `<p class="crumb">${crumb}</p>`}<h1>${title}</h1>${about && `<p>${about}</p>`}</div>${side}</div></div>`;
 const pager = (base, page, pages) => pages < 2 ? '' : `<nav class="pager" aria-label="Pages"><button data-act="page" data-n="${page - 1}" ${page < 2 ? 'disabled' : ''}>Newer</button><span>Page ${page} of ${pages}</span><button data-act="page" data-n="${page + 1}" ${page >= pages ? 'disabled' : ''}>Next</button></nav>`.replace('Newer', base === 'thread' ? 'Previous' : 'Newer').replace('>Next<', base === 'thread' ? '>Next<' : '>Older<');
 const threadRow = (t, showBoard) => `<li>${Art.face(t.author)}<div>${t.pinned ? '<span class="tag pin">Pinned</span>' : ''}${t.locked ? '<span class="tag">Locked</span>' : ''}<a class="t" href="#t-${t.id}">${esc(t.title)}</a>
   <div class="small soft">${who(t.user_id, t.author)}${showBoard ? ` <a class="in-board" ${tone(t.slug)} href="#b-${esc(t.slug)}">${esc(t.board)}</a>` : ','} ${t.replies ? `last reply by ${esc(t.last)} ` : ''}${time(t.bumped)}</div></div><div class="num"><b>${t.replies}</b>${t.replies === 1 ? 'reply' : 'replies'}</div></li>`;
@@ -63,44 +63,44 @@ const signIn = (why) => `<div class="note row"><span>${why}</span><button class=
 function frame() {
   const here = (location.hash || '#home').slice(1), n = cart.reduce((a, i) => a + i.qty, 0), s = site.settings;
   const link = (h, label, on) => `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
-  $('#top').innerHTML = `<div class="wrap"><a class="logo" href="#home">${Art.logo}${esc(s.name)}</a><nav aria-label="Main">${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here))}${link('store', 'Store', here === 'store')}${level() > 1 ? link('admin', `Staff${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
-    <button class="bare push" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}" style="text-decoration:none">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="bare" data-act="login">Sign in</button>'}</div>`;
-  $('#foot').innerHTML = `<div class="wrap"><div><p class="logo">${Art.logo}${esc(s.name)}</p><p>NOT AN OFFICIAL MINECRAFT WEBSITE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></div><nav aria-label="Footer"><a href="#forums">Forums</a><a href="#store">Store</a><a href="#b-rules">Rules</a><a href="#b-appeals">Ban appeals</a><a href="#account">${site.me ? 'Your account' : 'Sign in'}</a>${s.discord ? `<a href="${esc(s.discord)}" target="_blank" rel="noopener">Discord</a>` : ''}</nav></div>`;
+  document.body.classList.toggle('home', here === 'home');
+  $('#top').innerHTML = `<div class="wrap"><a class="logo" href="#home" aria-label="${esc(s.name)}, home">${mark()}</a><nav aria-label="Main">${link('home', 'Home', here === 'home')}${link('forums', 'Forums', /^(forums|b-|t-|new|search)/.test(here))}${link('store', 'Store', here === 'store')}${level() > 1 ? link('admin', `Staff${site.reports ? `<span class="n" title="Open reports">${site.reports}</span>` : ''}`, here === 'admin') : ''}</nav>
+    <button class="bare push" data-act="cart">Cart${n ? `<span class="n">${n}</span>` : ''}</button>${site.me ? `<a class="bare" href="#account" aria-label="Your account, ${esc(site.me.name)}">${Art.face(site.me.name)}<span class="who">${esc(site.me.name)}</span></a>` : '<button class="go" data-act="login">Sign in</button>'}</div>`;
+  $('#foot').innerHTML = `<div class="wrap"><div><p class="logo">${mark()}</p><p>NOT AN OFFICIAL MINECRAFT WEBSITE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></div><nav aria-label="Footer"><a href="#forums">Forums</a><a href="#store">Store</a><a href="#b-rules">Rules</a><a href="#b-appeals">Ban appeals</a><a href="#account">${site.me ? 'Your account' : 'Sign in'}</a>${s.discord ? `<a href="${esc(s.discord)}" target="_blank" rel="noopener">Discord</a>` : ''}</nav></div>`;
 }
 
 // ---------- pages
 const pages = {
   async home() {
-    const s = site.settings;
-    await loadProducts();
+    const s = site.settings, [{ news }] = await Promise.all([api('GET', '/news'), loadProducts()]);
+    const door = (href, art, title, text, c) => `<a href="#${href}" style="--c:${c}"><span><strong>${title}</strong>${text}</span>${Art.pic(art)}</a>`;
     const ranks = products.filter(p => /^tower/.test(p.art)).slice(0, 3);
-    draw(`<section class="hero"><div class="wrap"><div class="say"><h1>${esc(s.name)}</h1><p>${esc(s.tagline)}</p>
-      <div class="ip"><span id="ip">${esc(s.ip)}</span><button class="go" data-act="copy">Copy IP</button></div><p class="small" id="status"></p></div>
-      <canvas id="island" role="img" aria-label="A floating block island with a cottage, a cherry tree on a hill, a pond and a market stall"></canvas></div></section>
-      <div class="wrap tiles">${site.boards.filter(b => b.grp === 'Community').slice(0, 4).map(b => `<a ${tone(b.slug)} href="#b-${esc(b.slug)}">${Art.icon(b.slug)}<div><strong>${esc(b.name)}</strong><span>${plural(b.threads, 'thread')}</span></div></a>`).join('')}</div>
+    draw(`<section class="hero"><canvas class="scene" role="img" aria-label="Pixel art of a bay at sunset, with a cottage and cherry trees on one shore and a watchtower on the other"></canvas><div class="wrap"><h1 aria-label="${esc(s.name)}">${mark()}</h1><p>${esc(s.tagline)}</p>
+      <button class="ip" data-act="copy"><span id="ip">${esc(s.ip)}</span><b>Copy IP</b></button><p id="status"></p></div></section>
+      <div class="wrap doors">${door('forums', 'general', 'Forums', `${plural(site.boards.reduce((a, b) => a + b.threads, 0), 'thread')}`, '#17717c')}${door('store', 'trading', 'Store', 'Ranks, pets and trails', '#c4472c')}${door('b-rules', 'rules', 'Rules', 'Read before you join', '#8a6212')}</div>
       ${site.fresh ? '<div class="wrap" style="padding-top:28px"><div class="note row"><span><strong>This site has no owner yet.</strong> The first account registered gets full control, so register yours now.</span><button class="go push" data-act="register">Register</button></div></div>' : ''}
-      <section class="band"><div class="wrap cols"><div><div class="top"><h2>Latest in the forums</h2></div>${threadList(site.latest, true)}</div>
-      <div><div class="top"><h2>Help and news</h2><a href="#forums">All boards</a></div><ul class="list">${site.boards.filter(b => b.grp !== 'Community').map(b => `<li>${tile(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a><div class="small soft">${esc(b.about)}</div></div></li>`).join('')}</ul></div></div></section>
-      ${ranks.length ? `<section class="band rank-band"><div class="wrap"><div class="top"><div><h2>Pick a rank</h2><p class="soft">Looks only. Nothing here makes a player stronger.</p></div><a class="btn" href="#store">See the whole store</a></div><div class="ranks">${ranks.map(rank).join('')}</div></div></section>` : ''}`);
-    paint();
+      <section class="band"><div class="wrap cols"><div><h2>News</h2>${news.map(n => `<article class="news"><h3><a href="#t-${n.id}">${esc(n.title)}</a></h3><div class="row small soft">${Art.face(n.author)}<span>${who(n.user_id, n.author)}, ${time(n.created)}</span></div><div class="body">${format(n.body)}</div><a href="#t-${n.id}">${n.replies ? `Join the discussion (${n.replies})` : 'Open the thread'}</a></article>`).join('') || '<p class="note">No news yet.</p>'}</div>
+      <aside class="side">${latest()}${ranks.length ? `<section class="box"><h2>Ranks</h2><ul class="mini">${ranks.map(p => `<li ${tone(p.art)}><span class="crop">${Art.pic(p.art)}</span><a class="t" href="#store">${esc(p.name)}</a><b>${money(p.price)}</b></li>`).join('')}</ul><a class="btn go" href="#store">Visit the store</a></section>` : ''}
+      ${s.discord ? `<section class="box"><h2>Discord</h2><p>Chat with the community and get news first.</p><a class="btn" href="${esc(s.discord)}" target="_blank" rel="noopener">Join our Discord</a></section>` : ''}</aside></div></section>`);
     if (!DEMO) api('GET', '/status').then(({ players }) => { const e = $('#status'); if (e && players) e.textContent = `${plural(players.online, 'player')} online right now`; }).catch(() => {});
   },
   async forums() {
-    const groups = [...new Set(site.boards.map(b => b.grp))];
-    draw(`${head('Forums', `${plural(site.boards.reduce((a, b) => a + b.threads, 0), 'thread')} from ${plural(site.members, 'member')}.`, '', '<a class="btn go" href="#new">New thread</a>')}<div class="band"><div class="wrap"><div class="tools">${search()}</div><div class="boards">
-      ${groups.map(g => `<section><h2>${esc(g)}</h2><ul class="list">${site.boards.filter(b => b.grp === g).map(b => `<li>${tile(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a><div>${esc(b.about)}</div><div class="small soft">${plural(b.threads, 'thread')}, ${plural(b.posts, 'post')}</div></div><div class="last small soft">${b.latest ? `<a href="#t-${b.latest.id}">${esc(b.latest.title)}</a><br>${esc(b.latest.last)}, ${time(b.latest.bumped)}` : 'No threads yet'}</div></li>`).join('')}</ul></section>`).join('')}</div></div></div>`);
+    const groups = [...new Set(site.boards.map(b => b.grp))], col = { Server: '#c4472c', Community: '#17717c', Help: '#8a6212' };
+    draw(`${head('Forums', '', '', '<a class="btn go" href="#new">New thread</a>')}<div class="band"><div class="wrap cols"><div class="boards">
+      ${groups.map(g => `<section style="--c:${col[g] || '#17717c'}"><h2>${esc(g)}</h2><ul>${site.boards.filter(b => b.grp === g).map(b => `<li>${tile(b.slug)}<div><a class="t" href="#b-${esc(b.slug)}">${esc(b.name)}</a><div class="soft">${esc(b.about)}</div></div><div class="num"><b>${b.threads}</b>${b.threads === 1 ? 'thread' : 'threads'}</div><div class="num"><b>${b.posts}</b>${b.posts === 1 ? 'post' : 'posts'}</div><div class="last small">${b.latest ? `${Art.face(b.latest.last)}<div><a href="#t-${b.latest.id}">${esc(b.latest.title)}</a><span class="soft">${esc(b.latest.last)}, ${time(b.latest.bumped)}</span></div>` : '<span class="soft">No threads yet</span>'}</div></li>`).join('')}</ul></section>`).join('')}</div>
+      <aside class="side"><section class="box"><h2>Search</h2>${search()}</section>${latest()}<section class="box"><h2>Forum numbers</h2><dl>${[['Members', site.members], ['Threads', site.boards.reduce((a, b) => a + b.threads, 0)], ['Posts', site.boards.reduce((a, b) => a + b.posts, 0)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v.toLocaleString()}</dd></div>`).join('')}</dl></section></aside></div></div>`);
   },
   async board(slug) {
     const q = view.q ||= { page: 1, sort: 'active' };
     const d = await api('GET', `/boards/${encodeURIComponent(slug)}?page=${q.page}&sort=${q.sort}`), b = d.board, can = !b.staff_only || level() > 1;
-    draw(`${head(esc(b.name), esc(b.about), '<a href="#forums">Forums</a>', can ? `<a class="btn go" href="#new-${esc(b.slug)}">New thread</a>` : '', b.slug)}<div class="band"><div class="wrap">
+    draw(`${head(esc(b.name), esc(b.about), '<a href="#forums">Forums</a>', can ? `<a class="btn go" href="#new-${esc(b.slug)}">New thread</a>` : '')}<div class="band"><div class="wrap">
       <div class="tools">${search()}<label class="row push" style="gap:8px">Sort <select id="sort" data-on="sort" style="margin:0">${[['active', 'Latest reply'], ['new', 'Newest thread'], ['replies', 'Most replies']].map(([v, l]) => `<option value="${v}" ${q.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       ${d.threads.length ? threadList(d.threads) : `<div class="empty"><h3>${b.private ? 'You have no appeals' : 'No threads here yet'}</h3>${can ? `<a class="btn go" href="#new-${esc(b.slug)}">Start the first one</a>` : ''}</div>`}${pager('board', d.page, d.pages)}</div></div>`);
   },
   async thread(id) {
     const q = view.q ||= { page: 1 };
     const d = await api('GET', `/threads/${id}?page=${q.page}`), t = d.thread; q.page = d.page; view.data = d;
-    draw(`${head(esc(t.title), '', `<a href="#forums">Forums</a> / <a href="#b-${esc(t.slug)}">${esc(t.board)}</a>`, '', t.slug)}<div class="band"><div class="wrap">
+    draw(`${head(esc(t.title), '', `<a href="#forums">Forums</a> / <a href="#b-${esc(t.slug)}">${esc(t.board)}</a>`)}<div class="band"><div class="wrap">
       ${d.mod ? `<div class="tools"><button data-act="flag" data-k="pinned">${t.pinned ? 'Unpin' : 'Pin'}</button><button data-act="flag" data-k="locked">${t.locked ? 'Unlock' : 'Lock'}</button><label class="row" style="gap:8px">Move to <select id="move" data-on="move" style="margin:0">${site.boards.map(b => `<option value="${esc(b.slug)}" ${b.slug === t.slug ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label></div>` : ''}
       ${d.posts.map(p => `<article class="post" id="p${p.id}"><aside>${Art.face(p.author)}${who(p.user_id, p.author)}${role(p.role)}<span class="soft small">${plural(p.count, 'post')}</span></aside><div class="in"><div class="small soft">${time(p.created)}${p.edited ? ', edited' : ''}</div><div class="body">${format(p.body)}</div>
         <div class="acts"><button class="bare ${p.liked ? 'on' : ''}" data-act="like" data-id="${p.id}" aria-pressed="${!!p.liked}">Like${p.likes ? ` (${p.likes})` : ''}</button>${d.canReply ? `<button class="bare" data-act="quote" data-id="${p.id}">Quote</button>` : ''}${p.mine ? `<button class="bare" data-act="edit" data-id="${p.id}">Edit</button><button class="bare" data-act="del" data-id="${p.id}">Delete</button>` : ''}${site.me && site.me.id !== p.user_id ? `<button class="bare" data-act="report" data-id="${p.id}">Report</button>` : ''}</div></div></article>`).join('')}
@@ -118,8 +118,11 @@ const pages = {
   },
   async store() {
     await loadProducts();
-    const cats = [...new Set(products.map(p => p.category))];
-    draw(`${head('Store', 'Everything here is for looks or shared with everyone online. Nothing sold makes a player stronger.', '', '', 'suggestions')}<div class="band"><div class="wrap store">${cats.map(c => { const l = products.filter(p => p.category === c), r = l.filter(p => /^tower/.test(p.art)), g = l.filter(p => !/^tower/.test(p.art)); return `<h2>${esc(c)}</h2>${r.length ? `<div class="ranks" style="margin-bottom:18px">${r.map(rank).join('')}</div>` : ''}${g.length ? `<div class="goods">${g.map(good).join('')}</div>` : ''}`; }).join('') || '<div class="empty"><h3>The store is empty</h3><p>Check back soon.</p></div>'}</div></div>`);
+    const q = view.q ||= { cat: '' }, cats = [...new Set(products.map(p => p.category))], count = c => products.filter(p => !c || p.category === c).length;
+    const shown = cats.filter(c => !q.cat || c === q.cat), n = cart.reduce((a, i) => a + i.qty, 0), sum = cart.reduce((a, i) => a + i.qty * (products.find(p => p.id === i.id)?.price || 0), 0);
+    draw(`${head('Store', 'Everything here is for looks or shared with everyone online. Nothing sold makes a player stronger.')}<div class="band"><div class="wrap shop"><aside class="side"><section class="box"><h2>Categories</h2><div class="cats">${['', ...cats].map(c => `<button data-act="cat" data-k="${esc(c)}" aria-pressed="${q.cat === c}">${esc(c || 'Everything')}<span>${count(c)}</span></button>`).join('')}</div></section>
+      <section class="box"><h2>Your cart</h2><p id="cart-sum">${cartLine(n, sum)}</p><button class="go" data-act="cart">View cart</button></section></aside>
+      <div>${shown.map(c => { const l = products.filter(p => p.category === c), r = l.filter(p => /^tower/.test(p.art)), g = l.filter(p => !/^tower/.test(p.art)); return `<section class="shelf"><h2>${esc(c)}</h2>${r.length ? `<div class="ranks">${r.map(rank).join('')}</div>` : ''}${g.length ? `<div class="goods">${g.map(good).join('')}</div>` : ''}</section>`; }).join('') || '<div class="empty"><h3>The store is empty</h3><p>Check back soon.</p></div>'}</div></div></div>`);
   },
   async thanks() { cart = []; saveCart(); draw(`${head('Thank you', 'Your items arrive in game once Tebex confirms the payment, usually within a few minutes. Your receipt comes by email from Tebex.')}<div class="band"><div class="wrap"><a class="btn go" href="#forums">Back to the forums</a></div></div>`); },
   async user(id) {
@@ -145,13 +148,15 @@ const pages = {
       orders: () => `<p class="soft" style="margin-bottom:16px">Paid orders, refunds and deliveries are tracked in your Tebex panel. This list shows checkouts started here.</p>${d.orders.length ? orderList(d.orders) : '<div class="empty"><h3>No orders yet</h3></div>'}`,
       settings: () => { const s = site.settings; return `<form data-form="settings" style="max-width:640px"><label>Server name<input id="set-name" name="name" value="${esc(s.name)}" maxlength="40" required></label><label>Server IP players copy<input id="set-ip" name="ip" value="${esc(s.ip)}" maxlength="100" required></label><label>Tagline<input id="set-tag" name="tagline" value="${esc(s.tagline)}" maxlength="160" required></label><label>Discord invite link, optional<input id="set-discord" name="discord" value="${esc(s.discord)}" placeholder="https://discord.gg/…"></label><label>Store currency<input id="set-cur" name="currency" value="${esc(s.currency)}" maxlength="3" required></label><p class="err" role="alert"></p><div><button class="go">Save settings</button></div></form>`; },
     };
-    draw(`${head('Staff room', '', '', '', 'bugs')}<div class="band"><div class="wrap"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-k="${k}" aria-pressed="${q.tab === k}">${l}</button>`).join('')}</div>${body[q.tab]()}</div></div>`);
+    draw(`${head('Staff room')}<div class="band"><div class="wrap"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-k="${k}" aria-pressed="${q.tab === k}">${l}</button>`).join('')}</div>${body[q.tab]()}</div></div>`);
   },
 };
 const search = (v = '') => `<form data-form="search" role="search"><input id="q" name="q" value="${esc(v)}" placeholder="Search threads and posts" aria-label="Search the forums" minlength="2" maxlength="60" required><button>Search</button></form>`;
-const buy = p => { const n = cart.find(i => i.id === p.id)?.qty; return `<button class="go" data-act="add" data-id="${p.id}">${n ? `In cart (${n}), add another` : 'Add to cart'}</button>`; };
-const rank = p => `<article class="rank" ${tone(p.art)}><div class="pic">${Art.pic(p.art)}</div><div class="in"><div class="top" style="margin:0"><h3>${esc(p.name)}</h3><span class="price push">${money(p.price)}</span></div><p>${esc(p.about)}</p><ul>${p.perks.split('\n').filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${buy(p)}</div></article>`;
-const good = p => `<article class="good" ${tone(p.art)}><div class="pic">${Art.pic(p.art)}</div><div class="in"><div><h3>${esc(p.name)}</h3><p class="small" style="margin-top:6px">${esc(p.about)}</p>${p.perks ? `<p class="small soft">${esc(p.perks.split('\n').join(', '))}</p>` : ''}</div><span class="price">${money(p.price)}</span>${buy(p)}</div></article>`;
+const buy = p => { const n = cart.find(i => i.id === p.id)?.qty; return `<button class="go" data-act="add" data-id="${p.id}">${n ? `Add another (${n})` : 'Add to cart'}</button>`; };
+const rank = p => `<article class="rank" ${tone(p.art)}><h3>${esc(p.name)}</h3><div class="pic"><span class="name">[${esc(p.name)}] ${esc(site.me?.name || 'You')}</span>${Art.pic(p.art)}</div><div class="in"><p>${esc(p.about)}</p><ul>${p.perks.split('\n').filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul><span class="price">${money(p.price)}</span>${buy(p)}</div></article>`;
+const good = p => `<article class="good" ${tone(p.art)}><div class="pic">${Art.pic(p.art)}</div><div class="in"><h3>${esc(p.name)}</h3><p>${esc(p.about)}</p>${p.perks ? `<p class="soft">${esc(p.perks.split('\n').join(', '))}</p>` : ''}<div class="row"><span class="price">${money(p.price)}</span>${buy(p)}</div></div></article>`;
+const cartLine = (n, sum) => n ? `${plural(n, 'item')}, <b>${money(sum)}</b>` : 'Nothing in it yet.';
+const latest = () => `<section class="box"><h2>Latest posts</h2><ul class="mini">${site.latest.slice(0, 5).map(t => `<li>${Art.face(t.last)}<div><a class="t" href="#t-${t.id}">${esc(t.title)}</a><span class="small soft">${esc(t.last)}, ${time(t.bumped)}</span></div></li>`).join('')}</ul></section>`;
 const orderList = l => `<ul class="adm">${l.map(o => `<li><div><strong>${o.items.map(i => `${i.qty > 1 ? i.qty + ' × ' : ''}${esc(i.name)}`).join(', ')}</strong><div class="soft">For ${esc(o.player)}, ${time(o.created)}</div></div><span class="tag">${o.status === 'test' ? 'Test order, not charged' : 'Sent to Tebex checkout'}</span><strong>${(o.total / 100).toFixed(2)} ${esc(o.currency)}</strong></li>`).join('')}</ul>`;
 async function loadProducts() { products = (await api('GET', '/products')).products; const n = cart.length; cart = cart.filter(i => products.some(p => p.id === i.id)); if (n !== cart.length) saveCart(); }
 function saveCart() { store.set('cart', cart); frame(); }
@@ -163,11 +168,12 @@ const isDraft = id => /^(reply-\d+|new-title|new-body)$/.test(id);
 function draw(html) {
   main.innerHTML = html;
   for (const e of main.querySelectorAll('input[id],textarea[id]')) if (isDraft(e.id) && drafts[e.id]) e.value = drafts[e.id];
-  document.title = [$('h1', main)?.textContent, site.settings.name].filter((v, i, a) => v && a.indexOf(v) === i).join(' - ');
+  paint();
+  document.title = [$('h1', main)?.textContent.trim(), site.settings.name].filter((v, i, a) => v && a.indexOf(v) === i).join(' - ');
 }
-function paint() { const cv = $('#island'); if (cv) Art.island(cv, getComputedStyle(document.documentElement).colorScheme === 'dark' || (getComputedStyle(document.documentElement).colorScheme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches)); }
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paint);
-new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+const paint = () => { for (const c of main.querySelectorAll('canvas.scene')) Art.scene(c, !!c.dataset.strip); };
+let paintTimer, wideWas = innerWidth;
+addEventListener('resize', () => { if (innerWidth === wideWas) return; wideWas = innerWidth; clearTimeout(paintTimer); paintTimer = setTimeout(paint, 150); });
 
 async function show(fresh) {
   const my = ++turn, h = location.hash.slice(1) || 'home';
@@ -207,7 +213,7 @@ async function showCart() {
     <form data-form="checkout"><label>Minecraft username that gets the items<input id="c-player" name="player" value="${esc(old ?? site.me?.name ?? '')}" autocapitalize="none" spellcheck="false" maxlength="17" required></label><p class="err" role="alert"></p><button class="go">${site.payments ? 'Continue to payment' : 'Place test order'}</button><p class="small soft">${site.payments ? 'You pay on Tebex, which handles the payment and your receipt.' : "Payments aren't connected yet, so this charges nothing and delivers nothing."}</p></form>`);
 }
 function productForm(p = { category: 'Cosmetics', name: '', about: '', perks: '', price: 0, art: 'chest', tebex_id: '', hidden: 0 }) {
-  open(p.id ? 'Edit product' : 'Add a product', `<form data-form="product" data-id="${p.id || ''}"><label>Name<input id="p-name" name="name" value="${esc(p.name)}" maxlength="60" required></label><div class="fields"><label>Category<input id="p-cat" name="category" value="${esc(p.category)}" maxlength="30" required></label><label>Price in ${esc(site.settings.currency)}<input id="p-price" name="price" type="number" min="0" max="10000" step="0.01" value="${(p.price / 100).toFixed(2)}" required></label></div><label>Description<textarea id="p-about" name="about" maxlength="300" style="min-height:80px" required>${esc(p.about)}</textarea></label><label>Perks, one on each line<textarea id="p-perks" name="perks" maxlength="1000" style="min-height:90px">${esc(p.perks)}</textarea></label><div class="fields"><label>Picture<select id="p-art" name="art">${Art.names.map(n => `<option ${n === p.art ? 'selected' : ''} value="${n}">${/^tower/.test(n) ? 'Rank tower, ' + n.slice(5) + ' high' : n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></label><label>Tebex package ID<input id="p-tebex" name="tebex_id" value="${esc(p.tebex_id)}" maxlength="60"></label></div><p class="small soft">Once a product is linked, its price comes from Tebex.</p><label class="check"><input id="p-hidden" type="checkbox" name="hidden" ${p.hidden ? 'checked' : ''}>Hide from the store</label><p class="err" role="alert"></p><div class="row"><button class="go">Save</button>${p.id ? `<button type="button" class="push" data-act="delProduct" data-id="${p.id}">Delete</button>` : ''}</div></form>`);
+  open(p.id ? 'Edit product' : 'Add a product', `<form data-form="product" data-id="${p.id || ''}"><label>Name<input id="p-name" name="name" value="${esc(p.name)}" maxlength="60" required></label><div class="fields"><label>Category<input id="p-cat" name="category" value="${esc(p.category)}" maxlength="30" required></label><label>Price in ${esc(site.settings.currency)}<input id="p-price" name="price" type="number" min="0" max="10000" step="0.01" value="${(p.price / 100).toFixed(2)}" required></label></div><label>Description<textarea id="p-about" name="about" maxlength="300" style="min-height:80px" required>${esc(p.about)}</textarea></label><label>Perks, one on each line<textarea id="p-perks" name="perks" maxlength="1000" style="min-height:90px">${esc(p.perks)}</textarea></label><div class="fields"><label>Picture<select id="p-art" name="art">${Art.names.map(n => `<option ${n === p.art ? 'selected' : ''} value="${n}">${/^tower/.test(n) ? 'Rank outfit ' + n.slice(5) : n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></label><label>Tebex package ID<input id="p-tebex" name="tebex_id" value="${esc(p.tebex_id)}" maxlength="60"></label></div><p class="small soft">Once a product is linked, its price comes from Tebex.</p><label class="check"><input id="p-hidden" type="checkbox" name="hidden" ${p.hidden ? 'checked' : ''}>Hide from the store</label><p class="err" role="alert"></p><div class="row"><button class="go">Save</button>${p.id ? `<button type="button" class="push" data-act="delProduct" data-id="${p.id}">Delete</button>` : ''}</div></form>`);
 }
 
 // ---------- actions
@@ -217,6 +223,7 @@ const acts = {
   skip: () => main.focus(), retry: () => show(), login: () => auth('login'), register: () => auth('register'), close: () => dlg.close(), cart: showCart,
   async copy() { const t = site.settings.ip; try { await navigator.clipboard.writeText(t); toast(`Copied ${t}`); } catch { getSelection().selectAllChildren($('#ip')); toast('Press Ctrl+C or hold to copy the IP'); } },
   page: e => { view.q.page = +e.dataset.n; return show(true); },
+  cat: async e => { view.q.cat = e.dataset.k; await show(); $('.cats [aria-pressed=true]')?.focus(); },
   tab: e => { view.q.tab = e.dataset.k; return show(); },
   async like(e) { if (!site.me) return auth('login'); await api('POST', `/posts/${e.dataset.id}/like`); await show(); $(`[data-act=like][data-id="${e.dataset.id}"]`)?.focus(); },
   quote(e) { const p = findPost(e.dataset.id), a = $('textarea', $('[data-form=reply]')); a.value += (a.value ? '\n\n' : '') + `**${p.author}** wrote:\n` + p.body.replace(/^>.*\n?/gm, '').trim().split('\n').map(l => '> ' + l).join('\n') + '\n\n'; a.dispatchEvent(new Event('input', { bubbles: true })); a.focus(); },
@@ -225,7 +232,7 @@ const acts = {
   async delYes(e) { const slug = view.data.thread.slug, r = await api('DELETE', '/posts/' + e.dataset.id); if (r.gone) { dlg.close(); go('b-' + slug); toast('Thread deleted'); } else await done('Post deleted'); },
   report(e) { open('Report this post', `<form data-form="report" data-id="${e.dataset.id}"><label>What's wrong with it?<textarea id="r-reason" name="reason" maxlength="300" style="min-height:100px" required></textarea></label><p class="err" role="alert"></p><button class="go">Send to staff</button></form>`); },
   async flag(e) { const k = e.dataset.k; await api('PATCH', '/threads/' + view.data.thread.id, { [k]: !view.data.thread[k] }); await show(); },
-  add(e) { const id = +e.dataset.id, i = cart.find(x => x.id === id); if (i) { if (i.qty > 19) return toast('You can buy up to 20 at once'); i.qty++; } else cart.push({ id, qty: 1 }); saveCart(); const p = products.find(x => x.id === id); e.textContent = `In cart (${i ? i.qty : 1}), add another`; toast(`${p.name} is in your cart`); },
+  add(e) { const id = +e.dataset.id, i = cart.find(x => x.id === id); if (i) { if (i.qty > 19) return toast('You can buy up to 20 at once'); i.qty++; } else cart.push({ id, qty: 1 }); saveCart(); const p = products.find(x => x.id === id); e.textContent = `Add another (${i ? i.qty : 1})`; const sum = $('#cart-sum'); if (sum) sum.innerHTML = cartLine(cart.reduce((a, x) => a + x.qty, 0), cart.reduce((a, x) => a + x.qty * (products.find(p => p.id === x.id)?.price || 0), 0)); toast(`${p.name} is in your cart`); },
   async qty(e) { const i = cart.find(x => x.id === +e.dataset.id); i.qty += +e.dataset.n; if (i.qty < 1) cart.splice(cart.indexOf(i), 1); saveCart(); await showCart(); $(`[data-act=qty][data-id="${e.dataset.id}"][data-n="${e.dataset.n}"]`, dlg)?.focus(); if (/^#?(store|home)?$/.test(location.hash)) show(); },
   async logout() { await api('POST', '/logout'); go('home'); },
   async closeReport(e) { await api('POST', '/admin/reports/' + e.dataset.id); await show(); },
