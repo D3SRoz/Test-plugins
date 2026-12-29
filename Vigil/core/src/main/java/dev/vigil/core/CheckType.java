@@ -50,4 +50,14 @@ public enum CheckType {
         this.cancelsHits = cancelsHits;
         this.setsBack = setsBack;
     }
+
+    /** Null if there is no such check. */
+    static CheckType byId(String id) {
+        for (CheckType type : values()) {
+            if (type.id.equals(id)) {
+                return type;
+            }
+        }
+        return null;
+    }
 }

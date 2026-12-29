@@ -48,6 +48,7 @@ public final class DetectionTest {
         geometry();
         punishment();
         settings();
+        flagLog();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -538,6 +539,43 @@ public final class DetectionTest {
         Settings s = Settings.parse(p);
         check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
                 && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
+    }
+
+    private static void flagLog() {
+        try {
+            java.nio.file.Path file = java.nio.file.Files.createTempDirectory("vigil").resolve("flags.tsv");
+            java.util.List<String> errors = new java.util.ArrayList<>();
+            java.util.UUID uuid = new java.util.UUID(1, 1);
+            FlagLog log = FlagLog.open(file, errors::add);
+            Engine engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            engine.player(uuid, "Tester", 47).flag(CheckType.FLY, 1, "old");
+            for (int i = 0; i < 3; i++) {
+                engine.find(uuid).flag(CheckType.REACH, 1, "3.4\tblocks");
+            }
+            engine.settings().disable(CheckType.STEP);
+            engine.find(uuid).flag(CheckType.STEP, 1, "disabled");
+            engine.remove(uuid);
+            check("logs outlive a relog", engine.logs("tester").size() == 3);
+            log.close();
+            java.nio.file.Files.write(file, "broken line\n".getBytes(), java.nio.file.StandardOpenOption.APPEND);
+
+            log = FlagLog.open(file, errors::add);
+            engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            java.util.List<String> lines = engine.logs("TESTER");
+            String all = String.join("\n", lines).replaceAll("\u00a7.", "");
+            check("logs outlive a restart -> " + all, lines.size() == 3
+                    && all.startsWith("Tester failed 2 checks, 4 flags in total")
+                    && all.contains("reach x3 - ") && all.contains("just now: 3.4 blocks") && all.contains("fly x1 - "));
+            check("unknown player has no logs", engine.logs("Nobody").size() == 1);
+            engine.player(new java.util.UUID(1, 2), "Tester", 47);
+            check("a new owner of the name is not blamed", engine.logs("Tester").size() == 1);
+            log.close();
+            check("no log errors " + errors, errors.isEmpty());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        check("ages", Engine.ago(-5).equals("just now") && Engine.ago(59 * 60000L).equals("59m ago")
+                && Engine.ago(47 * 3600000L).equals("47h ago") && Engine.ago(72 * 3600000L).equals("3d ago"));
     }
 
     // ---- Harness -----------------------------------------------------------------------------------------
