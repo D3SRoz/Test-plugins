@@ -192,6 +192,20 @@ public final class HonestPlay {
                 explore(c, 2000);
             });
         }
+        for (int lag : new int[]{60, 400}) {
+            legit("speed potions starting and ending, ping " + lag, protocol, 7, c -> {
+                c.latency = lag;
+                c.world = TestWorld.floor(BlockTraits.OTHER);
+                c.jump = true;
+                for (int i = 0; i < 20; i++) {
+                    c.serverSpeed = i % 2 == 0 ? 0.182 : 0.13;
+                    run(c, lag / 100 + 1);
+                    c.sprintSpeed = c.serverSpeed;
+                    run(c, 60);
+                    c.jump = i % 3 > 0;
+                }
+            });
+        }
         legit("climbing a ladder", protocol, 7, c -> {
             c.world = TestWorld.wall(true);
             run(c, 400);

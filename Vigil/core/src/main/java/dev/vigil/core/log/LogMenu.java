@@ -96,6 +96,9 @@ public final class LogMenu {
         if (id.startsWith("velocity")) {
             return "slime_ball";
         }
+        if (id.startsWith("inventory")) {
+            return "chest";
+        }
         if (id.contains("place") || id.startsWith("break")) {
             return "stone";
         }
@@ -112,6 +115,8 @@ public final class LogMenu {
             case BLINK:
             case PING_WITHHELD:
                 return "compass";
+            case VEHICLE:
+                return "saddle";
             case BAD_PACKETS:
                 return "paper";
             default:

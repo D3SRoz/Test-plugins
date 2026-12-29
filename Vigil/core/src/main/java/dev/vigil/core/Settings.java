@@ -8,8 +8,11 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -33,6 +36,8 @@ public final class Settings {
     private static final String OLD_ALERT_FORMAT =
             "&c&lVigil &8> &f%player% &7failed &f%check% &7x%vl% &8(&7%detail%&8) &7score &f%score%";
     public String alertFormat = "&c&lVigil &8> &f%player% &7failed &f%check% &8(&7%detail%&8) &7score &f%score%";
+    /** Staff are told when somebody mines one of these. */
+    public Set<String> alertOres = new LinkedHashSet<>(Arrays.asList("diamond_ore", "ancient_debris"));
     private final Set<CheckType> disabled = EnumSet.noneOf(CheckType.class);
     private final Map<CheckType, Double> weights = new EnumMap<>(CheckType.class);
 
@@ -87,6 +92,10 @@ public final class Settings {
         if (brands != null) {
             s.blockedBrands = brands.trim().isEmpty() ? new String[0] : brands.trim().toLowerCase().split("\\s*,\\s*");
         }
+        String ores = p.getProperty("alerts.ores");
+        if (ores != null) {
+            s.alertOres = new LinkedHashSet<>(Arrays.asList(ores.trim().toLowerCase(Locale.ROOT).split("\\s*,\\s*")));
+        }
         for (CheckType type : CheckType.values()) {
             if (!flag(p, "check." + type.id + ".enabled", flag(p, "check." + type.oldId() + ".enabled", true))) {
                 s.disabled.add(type);
@@ -135,7 +144,9 @@ public final class Settings {
         b.append("score.decay-per-minute=").append(d.decayPerMinute).append('\n');
         b.append("alerts.cooldown-ms=").append(d.alertCooldownMs).append('\n');
         b.append("alerts.console=").append(d.logToConsole).append('\n');
-        b.append("alerts.format=").append(d.alertFormat).append("\n\n");
+        b.append("alerts.format=").append(d.alertFormat).append('\n');
+        b.append("# Tells staff when a player mines one of these, such as emerald_ore. Leave it empty for none.\n");
+        b.append("alerts.ores=").append(String.join(", ", d.alertOres)).append("\n\n");
         b.append("# Client brands to report. Easy to fake, so this only catches careless cheaters.\n");
         b.append("brands.flagged=").append(String.join(",", d.blockedBrands)).append("\n\n");
         for (CheckType type : CheckType.values()) {

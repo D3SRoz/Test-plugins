@@ -26,6 +26,8 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 
 If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are kept in `plugins/Vigil/flags.tsv` and saved every 30 seconds; delete the file while the server is stopped to clear them.
 
+Staff also get an alert when a player mines a vein of diamonds or ancient debris, such as "Steve mined 4x diamond ore". Choose the ores with `alerts.ores` in `vigil.properties`; add that line yourself if your file is older.
+
 `vigil.admin` and `vigil.alerts` default to operators. `vigil.bypass` defaults to nobody.
 
 ## How it decides
@@ -38,11 +40,15 @@ If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are ke
 
 ## Known limits
 
-- Movement checks set an upper bound; they do not simulate every collision, so gains of a few percent can pass.
-- Movement in vehicles or with an elytra is not judged. Neither is movement next to slime, beds, pistons and shulker boxes, or falling and rising next to webs, honey and bubble columns.
-- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
+- In the open, movement is compared with exactly what a vanilla client could do, and small gains add up to a flag. Next to walls, water and ice there is only an upper bound, so gains of a few percent can pass there.
+- How fast a horse or another mount runs is not judged, only that it falls. Boats are judged on both. With an elytra, a burning rocket only sets a top speed.
+- Before 1.9 the server moves boats and horses, so `vehicle` has nothing to check there.
+- Movement is not judged next to slime, beds, pistons and shulker boxes, or falling and rising next to webs, honey and bubble columns.
+- 1.9 to 1.21.1 clients send nothing while idle, so blink, multi-target and inventory checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
 - Steering in the air and sprint direction are only judged in the open, away from walls, liquids and other players.
-- X-ray, ESP and other display-only cheats send no unusual packets. Use Paper's built-in anti-xray.
+- Ore alerts only say what was mined. They are no proof of x-ray, add no score and are not kept in `/logs`. Use Paper's built-in anti-xray as well.
+- `inventory-steal` may flag honest players with inventory sorting mods.
+- ESP and other display-only cheats send no unusual packets.
 - Client brands are trivially faked. Treat them as a hint.
 
 ## Build

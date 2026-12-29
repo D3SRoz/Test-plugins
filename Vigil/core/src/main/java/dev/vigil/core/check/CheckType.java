@@ -29,6 +29,7 @@ public enum CheckType {
     NOSLOW("noslow", "Not slowed while eating or blocking", 3, false, true),
     STEP("step", "Stepped up too high", 4, false, true),
     GROUND_SPOOF("groundspoof", "Claimed to stand on air or water (NoFall, Jesus)", 4, false, true),
+    VEHICLE("vehicle", "Flew or sped in a boat, or flew on a mount", 4, false, true),
     TIMER("timer", "Game running faster than real time", 4, false, true),
     BLINK("blink", "Held back movement while still connected", 3, false, false),
     PLACE_REACH("block-place-interaction", "Placed on or used a block from too far away", 4, false, false),
@@ -36,6 +37,8 @@ public enum CheckType {
     PLACE_FACE("place-face", "Placed on a face that cannot be seen", 4, false, false),
     PLACE_AIR("place-air", "Placed a block against thin air", 4, false, false),
     BREAK_REACH("break-reach", "Broke a block from too far away (Nuker)", 4, false, false),
+    INVENTORY_LOOK("inventory-look", "Clicked in an inventory while looking around or fighting", 4, false, false),
+    INVENTORY_STEAL("inventory-steal", "Emptied a chest too fast or too evenly (ChestStealer)", 3, false, false),
     PING_WITHHELD("ping-withheld", "Kept playing without answering pings", 5, true, false),
     BAD_PACKETS("badpackets", "Sent something a real client cannot send", 10, true, false);
 

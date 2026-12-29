@@ -69,10 +69,14 @@ final class ServerPackets {
             }
         } else if (type == PacketType.Play.Server.ENTITY_VELOCITY) {
             WrapperPlayServerEntityVelocity velocity = new WrapperPlayServerEntityVelocity(event);
+            Vector3d v = velocity.getVelocity();
             if (velocity.getEntityId() == user.getEntityId()) {
-                Vector3d v = velocity.getVelocity();
                 Pings.surround(event, data.beginVelocity(v.getX(), v.getY(), v.getZ(), false));
+            } else if (v.lengthSquared() > 1e-4) {
+                data.onEntityPushed(velocity.getEntityId());
             }
+        } else if (type == PacketType.Play.Server.VEHICLE_MOVE) {
+            data.onVehicleCorrected();
         } else if (type == PacketType.Play.Server.EXPLOSION) {
             Vector3d v = new WrapperPlayServerExplosion(event).getKnockback();
             if (v != null && (v.getX() != 0 || v.getY() != 0 || v.getZ() != 0)) {

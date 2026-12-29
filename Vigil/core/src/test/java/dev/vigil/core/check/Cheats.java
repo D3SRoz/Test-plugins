@@ -262,6 +262,50 @@ public final class Cheats {
         });
     }
 
+    /** Gains too small to see in a single tick. Ten seconds in the open must be enough. */
+    public static void subtle(int protocol) {
+        cheat("speed +5%", protocol, CheckType.SPEED, c -> {
+            c.speedBoost = 1.05;
+            run(c, 200);
+        });
+        cheat("bunnyhop speed +5%", protocol, CheckType.SPEED, c -> {
+            c.jump = true;
+            c.speedBoost = 1.05;
+            run(c, 200);
+        });
+        cheat("noslow at half speed", protocol, CheckType.NOSLOW, c -> {
+            c.forward = 0;
+            run(c, 20);
+            c.using = true;
+            run(c, 20);
+            c.manual = true;
+            for (int i = 0; i < 100; i++) {
+                c.packet(0, 0, 0.11, true);
+                c.endTick();
+                c.tick();
+            }
+        });
+        hops("low gravity", protocol, 0.42, 0.07, false);
+        hops("jumping a little higher", protocol, 0.44, 0.08, false);
+        hops("dropping out of a jump", protocol, 0.42, 0.08, true);
+    }
+
+    private static void hops(String name, int protocol, double jump, double gravity, boolean drop) {
+        cheat(name, protocol, CheckType.FLY, c -> {
+            c.manual = true;
+            for (int i = 0; i < 12; i++) {
+                double my = jump;
+                do {
+                    double dy = Math.max(drop && my < 0 ? -3 : my, 64 - c.y);
+                    c.packet(0, dy, 0.1, c.y + dy <= 64);
+                    c.endTick();
+                    c.tick();
+                    my = (my - gravity) * 0.98;
+                } while (c.y > 64);
+            }
+        });
+    }
+
     /** The same movement every tick for five seconds, starting at this height. */
     private static void steady(String name, int protocol, CheckType expected, TestWorld world, double y, double up,
                                double forward, boolean ground) {

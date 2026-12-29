@@ -29,6 +29,13 @@ final class MovementCheck {
     private boolean wasLiquid;
     private double lastSlip = 0.6;
     private double fly, speed, noSlow, spoof;
+    /** Ticks in a row in which every move was reported and nothing but the keys and gravity had a say. */
+    private int openTicks;
+    /** Whether that has gone on long enough, and the server has looked here lately. */
+    private boolean open;
+    /** Blocks gained beyond what is possible while in the open, too small to notice in a single tick. */
+    private double drift, lift;
+    private double drops;
     private int hopTick = -1000;
     private double hopHeight;
     private double hops;
@@ -43,9 +50,12 @@ final class MovementCheck {
         usingTicks = 0;
         wasWater = false;
         wasLiquid = true;
+        openTicks = 0;
     }
 
     void onTick(Environment env) {
+        openTicks = data.inTheOpen(env) ? openTicks + 1 : 0;
+        open = openTicks > 3 && env.covers(data.x, data.y, data.z);
         double horizontal = Math.hypot(data.dx, data.dz);
         double half = 0.3 * env.scale, height = 1.8 * env.scale;
         double startX = data.x - data.dx, startY = data.y - data.dy, startZ = data.z - data.dz;
@@ -89,7 +99,8 @@ final class MovementCheck {
         double carried = data.dy;
         double most = falling;
         if (lastGround) {
-            most = Math.max(env.jumpPower, env.stepHeight);
+            // In the open there is nothing to step up onto.
+            most = open && !ground ? env.jumpPower : Math.max(env.jumpPower, env.stepHeight);
             // Hopping onto a step can rise further than the jump, but keeps only the jump's speed.
             carried = Math.min(carried, env.jumpPower);
         } else if (ground) {
@@ -109,10 +120,19 @@ final class MovementCheck {
         if (data.velocityPossible()) {
             most = data.velocityRise(most);
         }
+        double before = momentum;
         // A client that hides moves under 0.03 blocks reports nothing for ticks in which it went on falling.
         momentum = data.movedPosition || lastGround || ground ? carried : Math.max(falling, -0.1);
         if (env.levitation || data.entities.standableNear(data.x, data.y, data.z)) {
             return;
+        }
+        if (openTicks > 3 && !env.slowFalling && !env.spear) {
+            if (open) {
+                rise(data.dy - most);
+            }
+            boolean headroom = (env.terrain.touched(data.x - data.dx, data.y - data.dy + height, data.z - data.dz, half, 0.6)
+                    & (BlockTraits.OTHER | Terrain.UNKNOWN)) == 0;
+            drop(env, before, headroom);
         }
         double tolerance = data.protocol < Protocol.V1_18_2 ? 0.036 : 0.01;
         double excess = data.dy - most;
@@ -126,6 +146,37 @@ final class MovementCheck {
             }
         } else {
             fly = Math.max(0, fly - 0.1);
+        }
+    }
+
+    /** Gravity is exact, so any lift is too much. */
+    private void rise(double excess) {
+        if (excess > 0.001) {
+            lift += Math.min(0.02, excess);
+            if (lift > 0.06) {
+                data.flag(CheckType.FLY, 1, "dy " + Text.round(data.dy) + ", limit " + Text.round(data.dy - excess));
+                lift = 0.03;
+            }
+        } else {
+            lift = Math.max(0, lift - 0.0005);
+        }
+    }
+
+    /** Nothing pulls a player down faster than gravity, wherever they fall to. */
+    private void drop(Environment env, double before, boolean headroom) {
+        double fall = ((data.lastGround ? 0 : before) - env.gravityMax) * 0.98;
+        if (data.protocol < Protocol.V1_18_2 && Math.abs(fall) < 0.03) {
+            // The top of a jump is too small a move to report. The next one holds both.
+            fall += (fall - env.gravityMax) * 0.98;
+        }
+        if (data.dy < fall - 0.03 && (fall < 0 || headroom)) {
+            drops++;
+            if (drops > 2) {
+                data.flag(CheckType.FLY, 1, "fell " + Text.round(-data.dy) + ", limit " + Text.round(-fall));
+                drops = 1;
+            }
+        } else {
+            drops = Math.max(0, drops - 0.01);
         }
     }
 
@@ -155,14 +206,20 @@ final class MovementCheck {
             }
         }
         double carried = lastHorizontal * friction;
-        double limit = carried + acceleration + slack;
+        double exact = carried + acceleration;
+        double limit = exact + slack;
         if (data.protocol < Protocol.V1_18_2) {
             limit += lastMoved ? 0.007 : 0.037;
         }
         // Sprint jumps push forward. Without a ceiling in the way, only a full jump is a jump.
-        double jump = data.lastGround && !data.ground && data.dy >= (env.headBlocked || !floorKnown ? 0 : env.jumpPower * 0.95 - 0.001)
+        boolean lowCeiling = env.headBlocked || !floorKnown
+                || (env.terrain.touched(data.x, data.y + 1.8 * env.scale, data.z, 0.3 * env.scale, 0.5) & Terrain.UNKNOWN) != 0;
+        double jump = data.lastGround && !data.ground && data.dy >= (lowCeiling ? 0 : env.jumpPower * 0.95 - 0.001)
                 || data.lastGround && !data.ground && data.velocityPossible() ? 0.2 : 0;
         limit += jump;
+        if (open && floorKnown && !maybeLiquid && !env.spear) {
+            drift(horizontal, exact + jump);
+        }
         if (data.velocityPossible()) {
             limit += data.velocityAllowance();
         }
@@ -185,7 +242,7 @@ final class MovementCheck {
 
         if (usingTicks > 5 && !maybeLiquid && !data.velocityPossible() && slip[1] < 0.7 && lastSlip < 0.7) {
             // Sprinting may go on, and with it the push from a sprint jump, but the keys count for a fifth.
-            double slowed = carried + jump + (data.lastGround ? env.sprintSpeed * 0.35 + 0.02 : 0.026 * 0.35 + 0.004)
+            double slowed = carried + jump + (data.lastGround ? env.sprintSpeed * 0.28 + 0.005 : 0.026 * 0.28 + 0.003)
                     + (data.protocol < Protocol.V1_18_2 ? 0.004 : 0);
             if (horizontal > slowed) {
                 noSlow++;
@@ -196,6 +253,20 @@ final class MovementCheck {
             } else {
                 noSlow = Math.max(0, noSlow - 0.5);
             }
+        }
+    }
+
+    /** A few percent too fast is nothing in one tick, but blocks after a while. */
+    private void drift(double horizontal, double limit) {
+        double excess = horizontal - limit;
+        if (excess > 0.0005) {
+            drift += Math.min(0.02, excess);
+            if (drift > 0.08) {
+                data.flag(CheckType.SPEED, 1, "moved " + Text.round(horizontal) + ", limit " + Text.round(limit));
+                drift = 0.04;
+            }
+        } else {
+            drift = Math.max(0, drift - 0.0005);
         }
     }
 
