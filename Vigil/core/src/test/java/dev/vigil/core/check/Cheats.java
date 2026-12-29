@@ -39,6 +39,42 @@ public final class Cheats {
             c.speedBoost = 1.2;
             run(c, 200);
         });
+        cheat("strafing in the air", protocol, CheckType.STRAFE, c -> {
+            c.jump = true;
+            c.airStrafe = true;
+            for (int i = 0; i < 200; i++) {
+                c.mouse(8, 0);
+                c.tick();
+            }
+        });
+        cheat("sprinting backwards", protocol, CheckType.SPRINT, c -> {
+            c.omniSprint = true;
+            c.forward = -1;
+            run(c, 100);
+        });
+        cheat("sprinting sideways", protocol, CheckType.SPRINT, c -> {
+            c.omniSprint = true;
+            c.forward = 0;
+            c.strafe = 1;
+            run(c, 100);
+        });
+        cheat("aura while eating", protocol, CheckType.KILLAURA_USING, c -> {
+            stand(c, 2);
+            // Since 1.9 an idle client reports no ticks to judge by.
+            c.forward = 0.3;
+            c.using = true;
+            run(c, 20);
+            attackEvery(c, 11, 6);
+        });
+        cheat("placing on air", protocol, CheckType.PLACE_AIR, c -> {
+            c.forward = 0.3;
+            c.pitch = 0;
+            run(c, 20);
+            for (int i = 0; i < 5; i++) {
+                c.later(t -> c.data.onPlace(1, (int) Math.floor(c.data.x), 65, (int) Math.floor(c.data.z) + 1));
+                run(c, 30);
+            }
+        });
         cheat("nofall", protocol, CheckType.GROUND_SPOOF, c -> {
             c.y = 180;
             c.ground = false;

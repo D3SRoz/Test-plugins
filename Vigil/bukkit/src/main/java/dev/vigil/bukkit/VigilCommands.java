@@ -2,6 +2,10 @@ package dev.vigil.bukkit;
 
 import dev.vigil.core.Engine;
 import dev.vigil.core.check.CheckType;
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -18,11 +22,13 @@ final class VigilCommands {
     private final VigilPlugin plugin;
     private final Engine engine;
     private final LogMenus menus;
+    private final Spectating spectating;
 
-    VigilCommands(VigilPlugin plugin, Engine engine, LogMenus menus) {
+    VigilCommands(VigilPlugin plugin, Engine engine, LogMenus menus, Spectating spectating) {
         this.plugin = plugin;
         this.engine = engine;
         this.menus = menus;
+        this.spectating = spectating;
     }
 
     boolean run(CommandSender sender, Command command, String[] args) {
@@ -44,6 +50,8 @@ final class VigilCommands {
                     : target.getName() + ": " + engine.describe(target.getUniqueId()));
         } else if (action.equals("logs") && args.length > 1) {
             logs(sender, args[1]);
+        } else if (action.equals("spectate") && sender instanceof Player) {
+            spectate((Player) sender, args.length > 1 ? args[1] : null);
         } else if (action.equals("checks")) {
             for (CheckType type : CheckType.values()) {
                 reply(sender, (engine.settings().enabled(type) ? ChatColor.GREEN : ChatColor.RED) + type.id
@@ -57,7 +65,7 @@ final class VigilCommands {
                 reply(sender, "Reload failed: " + e.getMessage());
             }
         } else {
-            reply(sender, "/vigil alerts | info <player> | logs <player> | checks | reload");
+            reply(sender, "/vigil alerts | info <player> | logs <player> | spectate [player] | checks | reload");
         }
         return true;
     }
@@ -68,7 +76,7 @@ final class VigilCommands {
             return null;
         }
         List<String> out = new ArrayList<>();
-        for (String option : new String[]{"alerts", "info", "logs", "checks", "reload"}) {
+        for (String option : new String[]{"alerts", "info", "logs", "spectate", "checks", "reload"}) {
             if (option.startsWith(args[0].toLowerCase())) {
                 out.add(option);
             }
@@ -83,6 +91,36 @@ final class VigilCommands {
         for (String line : engine.logs(player)) {
             reply(to, line);
         }
+    }
+
+    /** Without a name, back to where they came from. */
+    private void spectate(Player staff, String name) {
+        if (name == null) {
+            if (spectating.isWatching(staff)) {
+                spectating.stop(staff, () -> reply(staff, "Back where you were"));
+            } else {
+                reply(staff, "/vigil spectate <player>");
+            }
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(name);
+        if (target == null) {
+            reply(staff, "No such player online");
+        } else if (target.equals(staff)) {
+            reply(staff, "That is you");
+        } else {
+            spectating.start(staff, target,
+                    () -> reply(staff, "Spectating " + target.getName() + ". /vigil spectate takes you back"));
+        }
+    }
+
+    /** An alert that spectates the player when clicked. */
+    static BaseComponent[] spectateLink(String message, String player) {
+        TextComponent link = new TextComponent(TextComponent.fromLegacyText(message));
+        link.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/vigil spectate " + player));
+        link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                TextComponent.fromLegacyText("Click to spectate " + player)));
+        return new BaseComponent[]{link};
     }
 
     private static void reply(CommandSender to, String message) {

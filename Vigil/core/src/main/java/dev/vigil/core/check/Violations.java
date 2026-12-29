@@ -52,7 +52,7 @@ final class Violations {
                     .replace("%vl%", String.valueOf(Math.round(level)))
                     .replace("%detail%", detail)
                     .replace("%score%", String.valueOf(Math.round(score)));
-            data.engine.platform.alert(message);
+            data.engine.platform.alert(message, data.name);
             if (s.logToConsole) {
                 data.engine.platform.log(data.name + " failed " + type.id + " (" + detail + ") ping="
                         + (e == null ? -1 : e.ping) + " protocol=" + data.protocol + " score=" + Text.round(score));

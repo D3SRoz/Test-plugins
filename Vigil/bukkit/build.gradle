@@ -8,6 +8,8 @@ dependencies {
     compileOnly "net.kyori:adventure-api:${adventure_version}"
     // The oldest supported API, so nothing newer can slip in unnoticed.
     compileOnly('org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT') { transitive = false }
+    // Clickable chat. Part of every Spigot since 1.8, but only newer versions of it are on Maven Central.
+    compileOnly('net.md-5:bungeecord-chat:1.16-R0.4') { transitive = false }
 }
 
 processResources {

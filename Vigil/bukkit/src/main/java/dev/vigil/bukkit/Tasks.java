@@ -7,6 +7,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
@@ -73,10 +74,19 @@ final class Tasks {
     }
 
     void teleport(Player player, Location to) {
+        teleport(player, to, () -> { });
+    }
+
+    /** Runs {@code after} on the player's thread once they are there, unless another plugin forbids the teleport. */
+    void teleport(Player player, Location to, Runnable after) {
         if (folia) {
-            call(teleportAsync, player, to);
-        } else {
-            player.teleport(to);
+            ((CompletableFuture<?>) call(teleportAsync, player, to)).thenAccept(arrived -> {
+                if (Boolean.TRUE.equals(arrived)) {
+                    forPlayer(player, after);
+                }
+            });
+        } else if (player.teleport(to)) {
+            after.run();
         }
     }
 

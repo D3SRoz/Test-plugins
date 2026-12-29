@@ -7,6 +7,7 @@ import dev.vigil.core.Settings;
 import dev.vigil.core.check.CheckType;
 import dev.vigil.core.log.FlagLog;
 import dev.vigil.packets.PacketBridge;
+import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
@@ -31,6 +32,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     private Engine engine;
     private FlagLog flags;
     private LogMenus menus;
+    private Spectating spectating;
     private VigilCommands commands;
     private PacketBridge bridge;
 
@@ -51,8 +53,10 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         PacketEvents.getAPI().getEventManager().registerListener(bridge);
         Bukkit.getPluginManager().registerEvents(this, this);
         menus = new LogMenus(engine);
-        commands = new VigilCommands(this, engine, menus);
+        spectating = new Spectating(tasks);
+        commands = new VigilCommands(this, engine, menus, spectating);
         Bukkit.getPluginManager().registerEvents(menus, this);
+        Bukkit.getPluginManager().registerEvents(spectating, this);
         if (tasks.isFolia()) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 tasks.everyTickFolia(player, () -> tick(player));
@@ -76,6 +80,9 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         // Folia only disables plugins when it stops, and then this is not every player's own thread.
         if (menus != null && !tasks.isFolia()) {
             menus.closeAll();
+        }
+        if (spectating != null && !tasks.isFolia()) {
+            spectating.stopAll();
         }
         if (flags != null) {
             flags.close();
@@ -105,11 +112,16 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     // ---- Platform ----------------------------------------------------------------------------------------
 
     @Override
-    public void alert(String message) {
+    public void alert(String message, String about) {
+        BaseComponent[] clickable = VigilCommands.spectateLink(message, about);
         tasks.global(() -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.hasPermission("vigil.alerts") && !muted.contains(player.getUniqueId())) {
-                    player.sendMessage(message);
+                    if (player.hasPermission("vigil.admin")) {
+                        player.spigot().sendMessage(clickable);
+                    } else {
+                        player.sendMessage(message);
+                    }
                 }
             }
         });

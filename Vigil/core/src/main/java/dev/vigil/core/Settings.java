@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
-/** One plain properties file, so Bukkit and Fabric share the same config without a YAML library. */
+/** One plain properties file, so the core needs no YAML library. */
 public final class Settings {
     public double maxReach = 3.0;
     public double reachTolerance = 0.03;

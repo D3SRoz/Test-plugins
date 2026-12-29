@@ -7,7 +7,7 @@ import dev.vigil.core.world.Environment;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Placing and breaking geometry: scaffold, far place, nuker. */
+/** Placing and breaking: scaffold, air place, far place, nuker. */
 final class BlockCheck {
     private static final class Placement {
         final Box box;
@@ -26,7 +26,7 @@ final class BlockCheck {
 
     private final PlayerData data;
     private final List<Placement> placements = new ArrayList<>();
-    private double rotationBuffer, faceBuffer;
+    private double rotationBuffer, faceBuffer, airBuffer;
 
     BlockCheck(PlayerData data) {
         this.data = data;
@@ -52,6 +52,14 @@ final class BlockCheck {
         if (distance > reach(env) + 0.3) {
             data.flag(CheckType.PLACE_REACH, 1, Text.round(distance) + " blocks");
             return;
+        }
+        if (env.terrain.certainlyEmpty(x, y, z) && !data.placedNear(x, y, z)) {
+            airBuffer++;
+            if (airBuffer > 1) {
+                data.flag(CheckType.PLACE_AIR, 1, "nothing at the clicked block");
+            }
+        } else {
+            airBuffer = Math.max(0, airBuffer - 0.1);
         }
         if (!visible(face, x, y, z)) {
             faceBuffer++;

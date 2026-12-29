@@ -4,7 +4,8 @@ import java.util.UUID;
 
 /** What the engine asks of the server. Called from network threads: implementations must hop to the right thread. */
 public interface Platform {
-    void alert(String message);
+    /** Shows staff a message about this player. */
+    void alert(String message, String player);
 
     void runCommand(String command);
 

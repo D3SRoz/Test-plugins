@@ -29,6 +29,11 @@ public final class Terrain {
         return seen == 0 ? UNKNOWN : seen;
     }
 
+    /** Whether every recent look at this cell found nothing a crosshair could rest on. */
+    public boolean certainlyEmpty(int x, int y, int z) {
+        return (cell(x, y, z) & ~(BlockTraits.AIR | BlockTraits.LIQUID | BlockTraits.FLOWING)) == 0;
+    }
+
     private int layer(double x, int y, double z, double half) {
         int seen = 0;
         for (int bx = floor(x - half); bx <= floor(x + half); bx++) {
