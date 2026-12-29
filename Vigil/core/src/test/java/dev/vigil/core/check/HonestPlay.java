@@ -79,6 +79,54 @@ public final class HonestPlay {
                 }
             });
         }
+        fightingOnTheMove(protocol);
+        for (int lag : new int[]{60, 400}) {
+            legit("walking every way with a " + lag + " ms ping", protocol, 7, c -> {
+                c.latency = lag;
+                for (int i = 0; i < 60; i++) {
+                    c.forward = i % 3 - 1;
+                    c.strafe = i % 5 % 3 - 1;
+                    c.mouse(c.random.nextGaussian() * 60, 0);
+                    run(c, 25);
+                }
+            });
+            legit("hitting the moment the food is gone, ping " + lag, protocol, 7, c -> {
+                c.latency = lag;
+                stand(c, 2);
+                for (int i = 0; i < 12; i++) {
+                    c.later(t -> c.data.onUseItem());
+                    c.using = true;
+                    run(c, 32);
+                    c.attack();
+                    // The server finishes the item a little after the client did.
+                    run(c, 3);
+                    c.using = false;
+                    run(c, 10);
+                }
+            });
+            legit("building a bridge, ping " + lag, protocol, 7, c -> {
+                c.latency = lag;
+                c.pitch = 75;
+                c.forward = 0;
+                run(c, 20);
+                for (int i = 0; i < 40; i++) {
+                    int bx = (int) Math.floor(c.x), bz = (int) Math.floor(c.z);
+                    int step = i;
+                    // Each block goes against the one before, which the server has not placed yet.
+                    c.later(t -> c.data.onPlace(1, bx, 63, bz));
+                    c.later(t -> c.data.onPlace(1, bx, 63, bz));
+                    run(c, 1);
+                    c.later(t -> c.data.onPlace(1, bx, 64, bz));
+                    run(c, 4);
+                    c.later(t -> c.data.onDig(true, false, false, bx + step % 2, 63, bz));
+                    c.later(t -> c.data.onDigCancelled());
+                    run(c, 1);
+                    c.later(t -> c.data.onDig(false, true, false, bx + step % 2, 63, bz));
+                    c.later(t -> c.data.onDig(true, false, false, bx, 63, bz + 1));
+                    run(c, 15);
+                }
+            });
+        }
         legit("menu closed before the client saw it open", protocol, 7, c -> {
             stand(c, 2);
             c.ping(c.data.containerOpened());
@@ -92,6 +140,21 @@ public final class HonestPlay {
         c.ping(c.data.containerOpened());
         run(c, 20);
         Results.check("menu reopened at once still counts as open protocol=" + protocol, c.data.containersOpen == 1);
+    }
+
+    /** Each hit slows a sprinter down, which must not look like steering. The clicks are no concern here. */
+    private static void fightingOnTheMove(int protocol) {
+        SimulatedClient c = new SimulatedClient(protocol, 7);
+        c.jump = true;
+        for (int i = 0; i < 1500; i++) {
+            c.mouse(Math.sin(i / 30.0) * 12, 0);
+            if (i % 7 == 0) {
+                c.sprintAttack();
+            }
+            c.tick();
+        }
+        Results.check("hitting while sprint-jumping and turning protocol=" + protocol + " got " + c.violations(),
+                c.data.level(CheckType.STRAFE) + c.data.level(CheckType.SPRINT) + c.data.level(CheckType.SPEED) == 0);
     }
 
     /** Every kind of ground the movement limits make a statement about. */

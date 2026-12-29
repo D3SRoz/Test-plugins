@@ -32,7 +32,9 @@ final class CombatCheck {
     private int uses;
     private int releases;
     private int pingsWaiting;
-    private double reachBuffer, hitboxBuffer, swingBuffer, blockBuffer;
+    private double reachBuffer, hitboxBuffer, swingBuffer, blockBuffer, usingBuffer;
+    /** When they hit someone while the server saw them use an item, or -1. */
+    private int hitWhileUsing = -1;
 
     CombatCheck(PlayerData data) {
         this.data = data;
@@ -49,10 +51,16 @@ final class CombatCheck {
 
     void onItemUse() {
         uses++;
+        hitWhileUsing = -1;
     }
 
     void onItemRelease() {
         releases++;
+        hitWhileUsing = -1;
+    }
+
+    void onSlotChange() {
+        hitWhileUsing = -1;
     }
 
     void onAttack(int id, Environment env) {
@@ -68,6 +76,9 @@ final class CombatCheck {
             }
         } else {
             blockBuffer = Math.max(0, blockBuffer - 0.1);
+        }
+        if (env.usingItem && !env.spear && hitWhileUsing < 0) {
+            hitWhileUsing = data.tick;
         }
         if (data.containersOpen > 0) {
             data.flag(CheckType.KILLAURA_INVENTORY, 1, "container open");
@@ -96,6 +107,24 @@ final class CombatCheck {
 
     void onTick(Environment env) {
         judge(env, data.tickAccurate());
+        using(env);
+    }
+
+    /**
+     * The game ignores the attack key while an item is in use. The client may finish eating a moment before the
+     * server does, so a hit only counts if the item is still in use a while later.
+     */
+    private void using(Environment env) {
+        if (!env.usingItem || env.spear) {
+            hitWhileUsing = -1;
+        } else if (hitWhileUsing >= 0 && data.tick - hitWhileUsing > 5 + env.ping / 50) {
+            hitWhileUsing = -1;
+            usingBuffer++;
+            if (usingBuffer > 1) {
+                data.flag(CheckType.KILLAURA_USING, 1, "item still in use");
+            }
+        }
+        usingBuffer = Math.max(0, usingBuffer - 0.002);
     }
 
     private void judge(Environment env, boolean oneTick) {

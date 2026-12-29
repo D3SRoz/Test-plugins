@@ -50,6 +50,10 @@ public final class SimulatedClient implements Platform {
     boolean jump, using, block;
     // Cheats.
     double kbHorizontal = 1, kbVertical = 1, speedBoost = 1, hoverDy = Double.NaN;
+    /** Sprints whichever way it walks. */
+    boolean omniSprint;
+    /** Turns all its motion to where it looks, in the air too. */
+    boolean airStrafe;
     boolean spoofGround, noSlow, silentSwing, freezePackets;
     /** Leaves out the end-of-tick packet, or the server is too old to pass it on. */
     boolean noTickEnd;
@@ -213,6 +217,13 @@ public final class SimulatedClient implements Platform {
             tz += (goalZ - tz) / lerp;
             lerp--;
         }
+    }
+
+    /** Sprinting into a hit costs vanilla players two fifths of their speed. */
+    void sprintAttack() {
+        attack();
+        mx *= 0.6;
+        mz *= 0.6;
     }
 
     void attack() {
@@ -437,7 +448,7 @@ public final class SimulatedClient implements Platform {
             f /= length;
             s /= length;
         }
-        boolean sprint = forward > 0 && !slowed;
+        boolean sprint = (forward > 0 || omniSprint && length > 0) && !slowed;
         double input = 0.98 * (slowed ? 0.2 : 1);
         boolean startGround = ground;
         double yawRad = Math.toRadians(yaw);
@@ -451,6 +462,11 @@ public final class SimulatedClient implements Platform {
         double accel = (startGround ? 0.1 : 0.02) * (sprint ? 1.3 : 1) * input;
         mx += (s * Math.cos(yawRad) - f * Math.sin(yawRad)) * accel;
         mz += (f * Math.cos(yawRad) + s * Math.sin(yawRad)) * accel;
+        if (airStrafe && !startGround) {
+            double speed = Math.hypot(mx, mz);
+            mx = -Math.sin(yawRad) * speed;
+            mz = Math.cos(yawRad) * speed;
+        }
         double friction = startGround ? 0.6 * 0.91 : 0.91;
         x += mx * speedBoost;
         z += mz * speedBoost;

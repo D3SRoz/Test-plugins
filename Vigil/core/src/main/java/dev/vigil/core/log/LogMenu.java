@@ -102,6 +102,8 @@ public final class LogMenu {
         switch (type) {
             case FLY:
             case SPEED:
+            case STRAFE:
+            case SPRINT:
             case NOSLOW:
             case STEP:
             case GROUND_SPOOF:

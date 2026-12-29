@@ -30,6 +30,7 @@ public final class PlayerData {
     final Engine engine;
 
     private final MovementCheck movement = new MovementCheck(this);
+    private final DirectionCheck direction = new DirectionCheck(this);
     private final VelocityCheck velocity = new VelocityCheck(this);
     private final CombatCheck combat = new CombatCheck(this);
     private final AimCheck aim = new AimCheck(this);
@@ -209,6 +210,7 @@ public final class PlayerData {
         if (active()) {
             velocity.onTick(env);
             movement.onTick(env);
+            direction.onTick(env);
             aim.onTick(hasRot);
             setback.remember();
         }
@@ -252,6 +254,7 @@ public final class PlayerData {
         hasPosition = true;
         exemptMovement(5);
         movement.reset();
+        direction.reset();
         aim.reset();
     }
 
@@ -283,7 +286,7 @@ public final class PlayerData {
         if (start || finish) {
             clicks.onDig(start, finish);
             if (active()) {
-                blocks.onDig(bx, by, bz, env);
+                blocks.onDig(start, bx, by, bz, env);
             }
         }
     }
@@ -300,10 +303,12 @@ public final class PlayerData {
         combat.onItemUse();
         if (face >= 0 && face <= 5) {
             clicks.onPlace();
-            placed.remember(face, bx, by, bz);
         }
         if (active() && face >= 0 && face <= 5) {
             blocks.onPlace(face, bx, by, bz, env);
+        }
+        if (face >= 0 && face <= 5) {
+            placed.remember(face, bx, by, bz);
         }
     }
 
@@ -311,10 +316,16 @@ public final class PlayerData {
         return placed.under(half);
     }
 
+    /** Whether the client may see a block here that it placed itself, or the other half of one. */
+    boolean placedNear(int bx, int by, int bz) {
+        return placed.near(bx, by, bz);
+    }
+
     public void onHeldSlot(int slot) {
         if (slot == heldSlot && active()) {
             flag(CheckType.BAD_PACKETS, 0.5, "repeated slot " + slot);
         }
+        combat.onSlotChange();
         heldSlot = slot;
         lastSlotChangeTick = tick;
     }
