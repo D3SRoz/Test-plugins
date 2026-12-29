@@ -19,6 +19,8 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 | `/vigil alerts` | Turn your own alerts on or off |
 | `/vigil info <player>` | Brand, ping, score and violations |
 | `/logs <player>` | Open a menu of every check a player has ever failed: how often, when last, and the recent flags with their data. Works for offline players. The console gets a text list |
+| `/vigil spectate <player>` | Watch a player in spectator mode. Clicking an alert does the same |
+| `/vigil spectate` | Go back to where you were, in the game mode you had. Leaving the server does this too |
 | `/vigil checks` | List every check |
 | `/vigil reload` | Reload `vigil.properties` |
 

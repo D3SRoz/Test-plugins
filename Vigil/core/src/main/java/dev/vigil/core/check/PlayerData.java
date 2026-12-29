@@ -345,7 +345,7 @@ public final class PlayerData {
         String lower = brand.toLowerCase(Locale.ROOT);
         for (String bad : settings().blockedBrands) {
             if (!bad.isEmpty() && lower.contains(bad)) {
-                engine.platform.alert(Text.color("&c&lVigil &8> &f" + name + " &7joined with client brand &f" + brand));
+                engine.platform.alert(Text.color("&c&lVigil &8> &f" + name + " &7joined with client brand &f" + brand), name);
                 break;
             }
         }

@@ -530,7 +530,7 @@ public final class SimulatedClient implements Platform {
     String lastLog = "";
 
     @Override
-    public void alert(String message) {
+    public void alert(String message, String player) {
     }
 
     @Override
