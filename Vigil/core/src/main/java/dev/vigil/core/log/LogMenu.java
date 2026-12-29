@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/** What the /logs menu shows, for Bukkit and Fabric to draw: the player on top, one item per failed check below. */
+/** What the /logs menu shows, for the platform to draw: the player on top, one item per failed check below. */
 public final class LogMenu {
     public static final int ROWS = 5;
     /** The player's head. Clicking it refreshes the menu. */

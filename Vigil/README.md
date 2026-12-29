@@ -1,14 +1,14 @@
 # Vigil
 
-Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.3), and one for Fabric 26.2 and 26.3 dedicated servers.
+Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.3).
 
 ## Install
 
-1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer (2.14 or newer on 26.3) in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
+1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer (2.14 or newer on 26.3) in `plugins/`. 2.15.1 is what Vigil is written for.
 2. Add the Vigil jar and start the server.
 3. Watch the alerts for a few days, then set `punish.enabled=true` in `vigil.properties`.
 
-Older or newer clients can join through ViaVersion, ViaBackwards and ViaRewind (ViaFabric on Fabric). Checks adapt to each client's own version. Bedrock players from Floodgate are skipped.
+Older or newer clients can join through ViaVersion, ViaBackwards and ViaRewind. Checks adapt to each client's own version. Bedrock players from Floodgate are skipped.
 
 Do not run Vigil next to another anticheat with setbacks on: they will fight over the player's position.
 
@@ -22,9 +22,9 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 | `/vigil checks` | List every check |
 | `/vigil reload` | Reload `vigil.properties` |
 
-If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are kept in `plugins/Vigil/flags.tsv` (`config/vigil-flags.tsv` on Fabric) and saved every 30 seconds; delete the file while the server is stopped to clear them.
+If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are kept in `plugins/Vigil/flags.tsv` and saved every 30 seconds; delete the file while the server is stopped to clear them.
 
-`vigil.admin` and `vigil.alerts` default to operators. `vigil.bypass` defaults to nobody. On Fabric, moderators (level 2) get commands and alerts.
+`vigil.admin` and `vigil.alerts` default to operators. `vigil.bypass` defaults to nobody.
 
 ## How it decides
 
@@ -44,7 +44,7 @@ If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are ke
 
 ## Build
 
-JDK 25. `bash ./gradlew build`, or `bash ./gradlew -PskipFabric build` for the plugin alone. Jars land in `bukkit/build/libs` and `fabric/build/libs`. Pushing to GitHub also builds both under the Actions tab.
+JDK 25. `bash ./gradlew build`. The jar lands in `bukkit/build/libs`. Pushing to GitHub also builds it under the Actions tab.
 
 `./gradlew :core:check` runs simulated players and cheaters through every check. If you change a threshold, run it.
 
@@ -57,9 +57,8 @@ JDK 25. `bash ./gradlew build`, or `bash ./gradlew -PskipFabric build` for the p
 | `core/.../latency` | What a player's client has seen so far: pings and entity positions |
 | `core/.../world` | Blocks and effects around a player |
 | `core/.../log` | The saved flags, and what `/logs` shows of them |
-| `packets` | Turns PacketEvents packets into calls to `core`. Shared by both jars |
+| `packets` | Turns PacketEvents packets into calls to `core`. |
 | `bukkit` | The Spigot, Paper and Folia plugin: startup, commands, menu, reading the world |
-| `fabric` | The same for the Fabric mod |
 
 To add a check, add it to `CheckType`, flag it from a class in `check`, and give it a cheating scenario in `core/src/test/.../check/Cheats.java`. It then shows up in the settings, `/vigil checks` and `/logs` by itself.
 
