@@ -1,7 +1,7 @@
 name: Vigil
 version: "${version}"
 main: dev.vigil.bukkit.VigilPlugin
-description: Lag-compensated PvP anticheat for 1.8 to 26.2
+description: Lag-compensated PvP anticheat for 1.8 to 26.3
 api-version: "1.13"
 folia-supported: true
 depend: [packetevents]
@@ -10,9 +10,13 @@ commands:
     description: Vigil anticheat
     usage: /vigil
     permission: vigil.admin
+  logs:
+    description: Every check a player has failed
+    usage: /logs <player>
+    permission: vigil.admin
 permissions:
   vigil.admin:
-    description: Use /vigil
+    description: Use /vigil and /logs
     default: op
   vigil.alerts:
     description: See alerts

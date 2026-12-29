@@ -1,10 +1,10 @@
 # Vigil
 
-Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.2), and one for Fabric 26.2 dedicated servers.
+Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.3), and one for Fabric 26.2 and 26.3 dedicated servers.
 
 ## Install
 
-1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
+1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer (2.14 or newer on 26.3) in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
 2. Add the Vigil jar and start the server.
 3. Watch the alerts for a few days, then set `punish.enabled=true` in `vigil.properties`.
 
@@ -18,8 +18,11 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 | --- | --- |
 | `/vigil alerts` | Turn your own alerts on or off |
 | `/vigil info <player>` | Brand, ping, score and violations |
+| `/logs <player>` | Every check a player has ever failed: how often, when last and why. Works for offline players |
 | `/vigil checks` | List every check |
 | `/vigil reload` | Reload `vigil.properties` |
+
+If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are kept in `plugins/Vigil/flags.tsv` (`config/vigil-flags.tsv` on Fabric) and saved every 30 seconds; delete the file while the server is stopped to clear them.
 
 `vigil.admin` and `vigil.alerts` default to operators. `vigil.bypass` defaults to nobody. On Fabric, moderators (level 2) get commands and alerts.
 

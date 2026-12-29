@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 /** Plain main-method tests, so they run with nothing but a JDK: legit play must be silent, cheats must not. */
 public final class DetectionTest {
-    private static final int[] PROTOCOLS = {47, 340, 763, 776};
+    private static final int[] PROTOCOLS = {47, 340, 763, 776, 777};
     private static int passed, failed;
 
     public static void main(String[] args) {
@@ -43,9 +43,12 @@ public final class DetectionTest {
             cheats(protocol);
             disablers(protocol);
         }
+        confirmedTeleports();
+        steppedPaths();
         geometry();
         punishment();
         settings();
+        flagLog();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -458,6 +461,44 @@ public final class DetectionTest {
 
     // ---- Unit checks -------------------------------------------------------------------------------------
 
+    /** 26.3: the confirmation carries the position, and nothing else excuses the jump. */
+    private static void confirmedTeleports() {
+        legit("far teleports", 777, 7, c -> {
+            for (int i = 0; i < 10; i++) {
+                run(c, 40);
+                int[] ids = c.data.beginTeleport();
+                c.ping(ids[0]);
+                c.teleportBy(100, 70);
+                c.ping(ids[1]);
+            }
+        });
+        SimulatedClient c = new SimulatedClient(777, 7);
+        double x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("unasked confirmation is ignored", c.data.x == x);
+        c.ping(c.data.beginTeleport()[0]);
+        c.forward = 0;
+        run(c, 10);
+        x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("due confirmation moves the player", c.data.x == x + 50);
+    }
+
+    /** 26.3: one packet can hold a path out and back, and the target may be hit anywhere on it. */
+    private static void steppedPaths() {
+        SimulatedClient c = new SimulatedClient(777, 7);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, 2, 0, 5);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, -2, 0, 10);
+        run(c, 7);
+        check("path in between still counts", top(c) > SimulatedClient.GROUND + 3.7);
+        run(c, 20);
+        check("finished path is forgotten", top(c) < SimulatedClient.GROUND + 1.9);
+    }
+
+    private static double top(SimulatedClient c) {
+        return EntityTracker.possibleBox(c.data.entities.get(SimulatedClient.TARGET), 1).maxY;
+    }
+
     private static void geometry() {
         Box box = Box.block(0, 0, 3);
         check("ray distance", Math.abs(box.rayDistance(0.5, 0.5, 0, 0, 0) - 3) < 1e-9);
@@ -466,6 +507,9 @@ public final class DetectionTest {
         check("point distance", Math.abs(box.distance(0.5, 0.5, 0) - 3) < 1e-9);
         check("traits", BlockTraits.of("cave_air") == BlockTraits.AIR && BlockTraits.of("STATIONARY_WATER") == BlockTraits.LIQUID
                 && (BlockTraits.of("oak_trapdoor") & BlockTraits.CLIMB) != 0 && BlockTraits.of("STONE") == BlockTraits.OTHER);
+        check("26.3 blocks", (BlockTraits.of("shelf_mushroom") & BlockTraits.BOUNCY) != 0
+                && (BlockTraits.of("straw_bed") & BlockTraits.BOUNCY) != 0
+                && BlockTraits.of("poplar_shelf") == BlockTraits.OTHER && BlockTraits.of("red_shrub") == BlockTraits.OTHER);
     }
 
     private static void punishment() {
@@ -495,6 +539,43 @@ public final class DetectionTest {
         Settings s = Settings.parse(p);
         check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
                 && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
+    }
+
+    private static void flagLog() {
+        try {
+            java.nio.file.Path file = java.nio.file.Files.createTempDirectory("vigil").resolve("flags.tsv");
+            java.util.List<String> errors = new java.util.ArrayList<>();
+            java.util.UUID uuid = new java.util.UUID(1, 1);
+            FlagLog log = FlagLog.open(file, errors::add);
+            Engine engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            engine.player(uuid, "Tester", 47).flag(CheckType.FLY, 1, "old");
+            for (int i = 0; i < 3; i++) {
+                engine.find(uuid).flag(CheckType.REACH, 1, "3.4\tblocks");
+            }
+            engine.settings().disable(CheckType.STEP);
+            engine.find(uuid).flag(CheckType.STEP, 1, "disabled");
+            engine.remove(uuid);
+            check("logs outlive a relog", engine.logs("tester").size() == 3);
+            log.close();
+            java.nio.file.Files.write(file, "broken line\n".getBytes(), java.nio.file.StandardOpenOption.APPEND);
+
+            log = FlagLog.open(file, errors::add);
+            engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            java.util.List<String> lines = engine.logs("TESTER");
+            String all = String.join("\n", lines).replaceAll("\u00a7.", "");
+            check("logs outlive a restart -> " + all, lines.size() == 3
+                    && all.startsWith("Tester failed 2 checks, 4 flags in total")
+                    && all.contains("reach x3 - ") && all.contains("just now: 3.4 blocks") && all.contains("fly x1 - "));
+            check("unknown player has no logs", engine.logs("Nobody").size() == 1);
+            engine.player(new java.util.UUID(1, 2), "Tester", 47);
+            check("a new owner of the name is not blamed", engine.logs("Tester").size() == 1);
+            log.close();
+            check("no log errors " + errors, errors.isEmpty());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        check("ages", Engine.ago(-5).equals("just now") && Engine.ago(59 * 60000L).equals("59m ago")
+                && Engine.ago(47 * 3600000L).equals("47h ago") && Engine.ago(72 * 3600000L).equals("3d ago"));
     }
 
     // ---- Harness -----------------------------------------------------------------------------------------
