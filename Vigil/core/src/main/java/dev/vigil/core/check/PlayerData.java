@@ -31,6 +31,8 @@ public final class PlayerData {
 
     private final MovementCheck movement = new MovementCheck(this);
     private final DirectionCheck direction = new DirectionCheck(this);
+    private final GlideCheck glide = new GlideCheck(this);
+    private final VehicleCheck vehicle = new VehicleCheck(this);
     private final VelocityCheck velocity = new VelocityCheck(this);
     private final CombatCheck combat = new CombatCheck(this);
     private final AimCheck aim = new AimCheck(this);
@@ -60,6 +62,7 @@ public final class PlayerData {
     /** Changes whenever the server closes a window, so an open that is still in flight cannot outlive it. */
     private int windowEpoch;
     private int exemptUntil = 60;
+    private int wingsOpenedTick = -1000;
     private boolean movedThisTick;
     /**
      * Whether this client's end-of-tick packets reach us. Servers before 1.21.2 never see them, and a cheat may
@@ -218,6 +221,7 @@ public final class PlayerData {
             velocity.onTick(env);
             movement.onTick(env);
             direction.onTick(env);
+            glide.onTick(env);
             if (yaw != lastYaw || pitch != lastPitch) {
                 inventory.onTurn();
             }
@@ -266,6 +270,7 @@ public final class PlayerData {
         exemptMovement(5);
         movement.reset();
         direction.reset();
+        glide.reset();
         aim.reset();
     }
 
@@ -308,10 +313,12 @@ public final class PlayerData {
     }
 
     public void onUseItem() {
+        glide.onUseItem();
         combat.onItemUse();
     }
 
     public void onPlace(int face, int bx, int by, int bz) {
+        glide.onUseItem();
         combat.onItemUse();
         if (face >= 0 && face <= 5) {
             clicks.onPlace();
@@ -350,6 +357,22 @@ public final class PlayerData {
         // Only players who may fly get leeway: anyone can send this packet at any time.
         if (e != null && e.canFly) {
             exemptMovement(5);
+        }
+    }
+
+    /** The client opens its wings before the server knows. */
+    public void onGlideStart() {
+        if (active() && env.wings) {
+            wingsOpenedTick = tick;
+        }
+    }
+
+    /** Where the client has steered its boat or mount. */
+    public void onVehicleMove(double nx, double ny, double nz) {
+        if (!(finite(nx) && finite(ny) && finite(nz))) {
+            flag(CheckType.BAD_PACKETS, 5, "non-finite position");
+        } else if (active()) {
+            vehicle.onMove(nx, ny, nz, env);
         }
     }
 
@@ -421,6 +444,18 @@ public final class PlayerData {
         return velocity.begin(vx, vy, vz, additive);
     }
 
+    /** The server moves the vehicle under the player. */
+    public void onVehicleCorrected() {
+        vehicle.excuse(env == null ? 0 : env.ping);
+    }
+
+    public void onEntityPushed(int id) {
+        Environment e = env;
+        if (e != null && e.vehicleKind != Environment.NO_VEHICLE && e.vehicle == id) {
+            onVehicleCorrected();
+        }
+    }
+
     public void entitySpawned(int id, String type, double ex, double ey, double ez) {
         entities.spawn(id, type, ex, ey, ez);
     }
@@ -475,7 +510,18 @@ public final class PlayerData {
         setback.forget();
         heldSlot = -1;
         exemptMovement(100);
+        vehicle.reset();
         velocity.clear();
+    }
+
+    /**
+     * Whether nothing around steers, holds or pushes the player, so that a tick follows exactly from
+     * the last. Only means something while the server's last look covers the player.
+     */
+    boolean inTheOpen(Environment e) {
+        return !(e.unmodelled || e.liquid || e.climb || e.sticky || e.bouncy || e.wallNear || !movedPosition
+                || movementExempt() || velocityPossible() || tick - wingsOpenedTick < 10
+                || protocol > Protocol.V1_8 && entities.touching(x, y, z) > 0);
     }
 
     boolean velocityPossible() {

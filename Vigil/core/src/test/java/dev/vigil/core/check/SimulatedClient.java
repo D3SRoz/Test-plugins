@@ -43,6 +43,7 @@ public final class SimulatedClient implements Platform {
     boolean ground = true, wasUsing;
     double sentX, sentY = -1, sentZ;
     float sentYaw, sentPitch;
+    boolean sentGround = true;
     int idle;
     boolean moved;
     // Controls.
@@ -75,6 +76,12 @@ public final class SimulatedClient implements Platform {
     TestWorld world;
     double waterEfficiency, sprintSpeed = 0.13, jumpPower = 0.42;
     boolean dolphin, slowFalling;
+    /** What the server thinks the speed is. The client hears of changes later. */
+    double serverSpeed = Double.NaN;
+    boolean gliding, rocket;
+    int vehicleKind;
+    /** Where the server has the vehicle. */
+    double vehicleX, vehicleY, vehicleZ;
     private boolean hitWall;
 
     public SimulatedClient(int protocol, long seed) {
@@ -190,7 +197,16 @@ public final class SimulatedClient implements Platform {
         e.usingItem = using;
         e.waterEfficiency = waterEfficiency;
         e.dolphin = dolphin;
-        e.sprintSpeed = sprintSpeed;
+        e.sprintSpeed = Double.isNaN(serverSpeed) ? sprintSpeed : serverSpeed;
+        e.gliding = e.wings = gliding;
+        e.rocket = rocket;
+        e.unmodelledOther = vehicleKind != Environment.NO_VEHICLE;
+        e.unmodelled = e.unmodelledOther || gliding;
+        if (e.unmodelledOther) {
+            e.vehicle = 9;
+            e.vehicleKind = vehicleKind;
+            e.scanVehicle((bx, by, bz) -> world.traits(bx, by, bz), vehicleX, vehicleY, vehicleZ);
+        }
         e.jumpPower = jumpPower;
         e.slowFalling = slowFalling;
         engine.update(data.uuid, e);
@@ -504,7 +520,8 @@ public final class SimulatedClient implements Platform {
         }
         sentYaw = yaw;
         sentPitch = pitch;
-        if (pos || rot || protocol <= Protocol.V1_8) {
+        if (pos || rot || g != sentGround || protocol <= Protocol.V1_8) {
+            sentGround = g;
             reply(t -> data.onMove(pos, rot, g, px, py, pz, pyaw, ppitch, t));
         }
         endTick();
@@ -527,6 +544,26 @@ public final class SimulatedClient implements Platform {
         double px = x, py = y + dy, pz = z;
         reply(t -> data.onMove(true, false, onGround, px, py, pz, 0, 0, t));
         sentY = py;
+    }
+
+    /** The driver's client moves the vehicle there. */
+    void drive(double vx, double vy, double vz) {
+        reply(t -> {
+            vehicleX = vx;
+            vehicleY = vy;
+            vehicleZ = vz;
+            data.onVehicleMove(vx, vy, vz);
+        });
+    }
+
+    /** One tick of movement and looking around, to an exact place. */
+    void glideTo(double px, double py, double pz, boolean onGround) {
+        x = px;
+        y = py;
+        z = pz;
+        float pyaw = yaw, ppitch = pitch;
+        reply(t -> data.onMove(true, true, onGround, px, py, pz, pyaw, ppitch, t));
+        endTick();
     }
 
     void later(java.util.function.LongConsumer packet) {

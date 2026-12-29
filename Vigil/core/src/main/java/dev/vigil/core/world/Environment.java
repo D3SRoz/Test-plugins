@@ -5,6 +5,8 @@ package dev.vigil.core.world;
  * (or Folia region) thread, then read by the network thread and never changed again.
  */
 public final class Environment {
+    public static final int NO_VEHICLE = 0, BOAT = 1, MOUNT = 2;
+
     // World, from scan(), and where it was scanned.
     public double scanX, scanY, scanZ;
     public boolean noSolid;
@@ -28,6 +30,19 @@ public final class Environment {
     public boolean bypass;
     /** Riding, gliding, riptiding, flying, dead, asleep or spectating: movement is not modelled. */
     public boolean unmodelled;
+    /** As {@link #unmodelled}, but for any reason except gliding. */
+    public boolean unmodelledOther;
+    public boolean gliding;
+    /** Wears something to glide with. */
+    public boolean wings;
+    /** Holds a firework rocket. */
+    public boolean rocket;
+    /** Entity id of what the player rides, and whether it is a boat or a mount that must fall. */
+    public int vehicle = -1;
+    public int vehicleKind = NO_VEHICLE;
+    /** All traits around the vehicle, and where it was. */
+    public int vehicleSeen;
+    private double vehicleX, vehicleY, vehicleZ;
     public boolean canFly;
     public boolean creative;
     public boolean adventure;
@@ -38,6 +53,7 @@ public final class Environment {
     /** Movement speed including the sprint bonus: 0.13 for a normal sprinting player. */
     public double sprintSpeed = 0.13;
     public double gravity = 0.08;
+    public double gravityMax = 0.08;
     /** Upward speed of a jump, jump boost included. */
     public double jumpPower = 0.42;
     /** Depth strider: 0 for none, 1 for level 3. */
@@ -97,6 +113,20 @@ public final class Environment {
         flowing = (seen & BlockTraits.FLOWING) != 0;
     }
 
+    /** Boats and mounts are wider than their rider, and hang below or stand above them. */
+    public void scanVehicle(Blocks blocks, double x, double y, double z) {
+        vehicleX = x;
+        vehicleY = y;
+        vehicleZ = z;
+        for (int by = floor(y - 1); by <= floor(y + 2.2); by++) {
+            for (int bx = floor(x - 1.5); bx <= floor(x + 1.5); bx++) {
+                for (int bz = floor(z - 1.5); bz <= floor(z + 1.5); bz++) {
+                    vehicleSeen |= blocks.traits(bx, by, bz);
+                }
+            }
+        }
+    }
+
     /** What this scan saw in a cell, or 0 if it did not look there. */
     int traitsAt(int x, int y, int z) {
         int dx = x - gridX, dy = y - gridY, dz = z - gridZ;
@@ -110,6 +140,19 @@ public final class Environment {
      */
     public boolean covers(double x, double y, double z) {
         return Math.abs(x - scanX) <= 0.65 && Math.abs(z - scanZ) <= 0.65 && y - scanY <= 0.55 && scanY - y <= 0.9;
+    }
+
+    /** Whether this is about one tick from where the server last looked, at this many blocks a tick. */
+    public boolean isNear(double x, double y, double z, double speed) {
+        return distance(x - scanX, y - scanY, z - scanZ) <= speed * 1.5 + 0.7;
+    }
+
+    public boolean isNearVehicle(double x, double y, double z, double speed) {
+        return distance(x - vehicleX, y - vehicleY, z - vehicleZ) <= speed * 1.5 + 0.7;
+    }
+
+    private static double distance(double x, double y, double z) {
+        return Math.sqrt(x * x + y * y + z * z);
     }
 
     private static int floor(double v) {
@@ -126,11 +169,16 @@ public final class Environment {
         headBlocked |= o.headBlocked;
         wallNear |= o.wallNear;
         flowing |= o.flowing;
+        vehicleSeen |= o.vehicleSeen;
     }
 
     void mergeState(Environment o) {
         bypass |= o.bypass;
         unmodelled |= o.unmodelled;
+        unmodelledOther |= o.unmodelledOther;
+        gliding |= o.gliding;
+        wings |= o.wings;
+        rocket |= o.rocket;
         canFly |= o.canFly;
         creative |= o.creative;
         adventure |= o.adventure;
@@ -140,6 +188,7 @@ public final class Environment {
         spear |= o.spear;
         sprintSpeed = Math.max(sprintSpeed, o.sprintSpeed);
         gravity = Math.min(gravity, o.gravity);
+        gravityMax = Math.max(gravityMax, o.gravity);
         jumpPower = Math.max(jumpPower, o.jumpPower);
         waterEfficiencyMin = Math.min(waterEfficiencyMin, o.waterEfficiency);
         waterEfficiency = Math.max(waterEfficiency, o.waterEfficiency);
@@ -167,6 +216,16 @@ public final class Environment {
         e.ping = ping;
         e.bypass = bypass;
         e.unmodelled = unmodelled;
+        e.unmodelledOther = unmodelledOther;
+        e.gliding = gliding;
+        e.wings = wings;
+        e.rocket = rocket;
+        e.vehicle = vehicle;
+        e.vehicleKind = vehicleKind;
+        e.vehicleSeen = vehicleSeen;
+        e.vehicleX = vehicleX;
+        e.vehicleY = vehicleY;
+        e.vehicleZ = vehicleZ;
         e.canFly = canFly;
         e.creative = creative;
         e.adventure = adventure;
@@ -176,6 +235,7 @@ public final class Environment {
         e.spear = spear;
         e.sprintSpeed = sprintSpeed;
         e.gravity = gravity;
+        e.gravityMax = gravity;
         e.jumpPower = jumpPower;
         e.waterEfficiency = waterEfficiency;
         e.waterEfficiencyMin = waterEfficiency;

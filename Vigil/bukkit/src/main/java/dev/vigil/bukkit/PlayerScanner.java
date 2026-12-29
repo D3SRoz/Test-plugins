@@ -6,11 +6,16 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,6 +25,8 @@ final class PlayerScanner {
 
     private final Method gliding = method(Player.class, "isGliding");
     private final Method riptiding = method(Player.class, "isRiptiding");
+    private static final List<String> MOUNTS = Arrays.asList("PIG", "STRIDER", "DONKEY", "MULE");
+    private final Method offHand = method(PlayerInventory.class, "getItemInOffHand");
     private final Method handRaised = method(Player.class, "isHandRaised");
     private Method getAttribute, getValue;
     private final Object speed, entityReach, blockReach, scale, gravity, stepHeight, jumpStrength, waterEfficiency;
@@ -56,8 +63,13 @@ final class PlayerScanner {
         env.creative = mode.equals("CREATIVE");
         env.adventure = mode.equals("ADVENTURE");
         env.canFly = player.getAllowFlight();
-        env.unmodelled = player.isInsideVehicle() || player.isFlying() || player.isDead() || player.isSleeping()
-                || mode.equals("SPECTATOR") || is(gliding, player) || is(riptiding, player);
+        env.unmodelledOther = player.isInsideVehicle() || player.isFlying() || player.isDead() || player.isSleeping()
+                || mode.equals("SPECTATOR") || is(riptiding, player);
+        env.gliding = is(gliding, player);
+        env.unmodelled = env.unmodelledOther || env.gliding;
+        ItemStack chest = player.getInventory().getChestplate();
+        env.wings = env.gliding || chest != null && chest.getType().name().equals("ELYTRA");
+        env.rocket = env.gliding && (isRocket(player.getItemInHand()) || isRocket(offHand(player)));
         env.usingItem = is(handRaised, player) || player.isBlocking();
         ItemStack held = player.getItemInHand();
         env.spear = held != null && held.getType().name().endsWith("_SPEAR");
@@ -94,7 +106,44 @@ final class PlayerScanner {
         org.bukkit.Location at = player.getLocation();
         World world = player.getWorld();
         env.scan((x, y, z) -> traits(world, x, y, z), at.getX(), at.getY(), at.getZ());
+        Entity vehicle = player.getVehicle();
+        if (vehicle != null) {
+            env.vehicle = vehicle.getEntityId();
+            env.vehicleKind = kind(vehicle);
+            org.bukkit.Location seat = vehicle.getLocation();
+            env.scanVehicle((x, y, z) -> traits(world, x, y, z), seat.getX(), seat.getY(), seat.getZ());
+        }
         return env;
+    }
+
+    /** Only what the driver's client moves, and what cannot fly by itself. */
+    private static int kind(Entity vehicle) {
+        String type = vehicle.getType().name();
+        if (type.contains("BOAT") || type.contains("RAFT")) {
+            return Environment.BOAT;
+        }
+        if (!type.contains("HORSE") && !type.contains("CAMEL") && !MOUNTS.contains(type) || !(vehicle instanceof LivingEntity)) {
+            return Environment.NO_VEHICLE;
+        }
+        for (PotionEffect effect : ((LivingEntity) vehicle).getActivePotionEffects()) {
+            String name = effect.getType().getName();
+            if (name.equals("LEVITATION") || name.equals("SLOW_FALLING")) {
+                return Environment.NO_VEHICLE;
+            }
+        }
+        return Environment.MOUNT;
+    }
+
+    private static boolean isRocket(ItemStack item) {
+        return item != null && item.getType().name().startsWith("FIREWORK");
+    }
+
+    private ItemStack offHand(Player player) {
+        try {
+            return offHand == null ? null : (ItemStack) offHand.invoke(player.getInventory());
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
     }
 
     private int traits(World world, int x, int y, int z) {

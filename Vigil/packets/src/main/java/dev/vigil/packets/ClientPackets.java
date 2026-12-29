@@ -4,9 +4,11 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.world.Location;
+import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientAttack;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEntityAction;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientHeldItemChange;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerAbilities;
@@ -16,6 +18,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPong;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTeleportConfirm;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientVehicleMove;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientWindowConfirmation;
 import dev.vigil.core.check.PlayerData;
 
@@ -68,6 +71,14 @@ final class ClientPackets {
             data.onUseItem();
         } else if (type == PacketType.Play.Client.HELD_ITEM_CHANGE) {
             data.onHeldSlot(new WrapperPlayClientHeldItemChange(event).getSlot());
+        } else if (type == PacketType.Play.Client.VEHICLE_MOVE) {
+            Vector3d at = new WrapperPlayClientVehicleMove(event).getPosition();
+            data.onVehicleMove(at.getX(), at.getY(), at.getZ());
+        } else if (type == PacketType.Play.Client.ENTITY_ACTION) {
+            if (new WrapperPlayClientEntityAction(event).getAction()
+                    == WrapperPlayClientEntityAction.Action.START_FLYING_WITH_ELYTRA) {
+                data.onGlideStart();
+            }
         } else if (type == PacketType.Play.Client.PLAYER_ABILITIES) {
             data.onAbilities(new WrapperPlayClientPlayerAbilities(event).isFlying());
         } else if (type == PacketType.Play.Client.CLICK_WINDOW) {

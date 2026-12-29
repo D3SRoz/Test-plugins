@@ -5,6 +5,7 @@ import dev.vigil.core.check.Disablers;
 import dev.vigil.core.check.HonestPlay;
 import dev.vigil.core.check.InventoryTest;
 import dev.vigil.core.check.PunishmentTest;
+import dev.vigil.core.check.RidingTest;
 import dev.vigil.core.log.FlagLogTest;
 import dev.vigil.core.world.GeometryTest;
 
@@ -20,7 +21,9 @@ public final class DetectionTest {
             Cheats.all(protocol);
             Disablers.all(protocol);
             Cheats.onTerrain(protocol);
+            Cheats.subtle(protocol);
             InventoryTest.run(protocol);
+            RidingTest.run(protocol);
         }
         HonestPlay.confirmedTeleports();
         HonestPlay.steppedPaths();

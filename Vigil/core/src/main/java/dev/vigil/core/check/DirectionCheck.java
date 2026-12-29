@@ -27,12 +27,8 @@ final class DirectionCheck {
     }
 
     void onTick(Environment env) {
-        boolean pushed = data.protocol > Protocol.V1_8 && data.entities.touching(data.x, data.y, data.z) > 0;
-        boolean hazard = env.unmodelled || env.liquid || env.climb || env.sticky || env.bouncy || env.wallNear
-                || pushed || !data.movedPosition || data.movementExempt() || data.velocityPossible()
-                || !env.covers(data.x, data.y, data.z);
-        clear = hazard ? 0 : clear + 1;
-        if (clear > 2) {
+        clear = data.inTheOpen(env) ? clear + 1 : 0;
+        if (clear > 2 && env.covers(data.x, data.y, data.z)) {
             if (!data.lastGround && !data.lastLastGround) {
                 air();
             } else if (data.ground && data.lastGround && data.lastLastGround) {

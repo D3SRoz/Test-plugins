@@ -29,6 +29,7 @@ public enum CheckType {
     NOSLOW("noslow", "Not slowed while eating or blocking", 3, false, true),
     STEP("step", "Stepped up too high", 4, false, true),
     GROUND_SPOOF("groundspoof", "Claimed to stand on air or water (NoFall, Jesus)", 4, false, true),
+    VEHICLE("vehicle", "Flew or sped in a boat, or flew on a mount", 4, false, true),
     TIMER("timer", "Game running faster than real time", 4, false, true),
     BLINK("blink", "Held back movement while still connected", 3, false, false),
     PLACE_REACH("block-place-interaction", "Placed on or used a block from too far away", 4, false, false),

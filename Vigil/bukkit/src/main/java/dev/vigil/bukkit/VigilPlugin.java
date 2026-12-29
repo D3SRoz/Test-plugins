@@ -140,7 +140,10 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
             tasks.forPlayer(player, () -> {
                 Location at = player.getLocation();
                 // Far away means the player has legitimately changed place since.
-                if (!player.isDead() && !player.isInsideVehicle()
+                if (player.isInsideVehicle()) {
+                    // Out of the boat they fall like anyone else.
+                    player.leaveVehicle();
+                } else if (!player.isDead()
                         && at.distanceSquared(new Location(at.getWorld(), x, y, z)) < 64 * 64) {
                     tasks.teleport(player, new Location(at.getWorld(), x, y, z, at.getYaw(), at.getPitch()));
                 }

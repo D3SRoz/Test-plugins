@@ -115,6 +115,8 @@ public final class LogMenu {
             case BLINK:
             case PING_WITHHELD:
                 return "compass";
+            case VEHICLE:
+                return "saddle";
             case BAD_PACKETS:
                 return "paper";
             default:
