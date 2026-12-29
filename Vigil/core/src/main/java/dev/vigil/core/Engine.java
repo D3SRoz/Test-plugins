@@ -18,6 +18,7 @@ public final class Engine {
     public final FlagLog log;
     private volatile Settings settings;
     private final Map<UUID, PlayerData> players = new ConcurrentHashMap<>();
+    private final Map<UUID, OreAlerts> ores = new ConcurrentHashMap<>();
     /** Size attribute of each online player, by entity id, for hitboxes. */
     private final Map<Integer, Double> scales = new ConcurrentHashMap<>();
 
@@ -53,6 +54,10 @@ public final class Engine {
 
     public void remove(UUID uuid) {
         PlayerData data = uuid == null ? null : players.remove(uuid);
+        if (data != null) {
+            tellOres(data, true);
+            ores.remove(uuid);
+        }
         if (data != null && data.env != null) {
             scales.remove(data.env.entityId);
         }
@@ -64,6 +69,27 @@ public final class Engine {
         if (data != null) {
             scales.put(snapshot.entityId, snapshot.scale);
             data.updateEnvironment(snapshot);
+            tellOres(data, false);
+        }
+    }
+
+    /** Call for every block a survival player breaks, by its Bukkit name. */
+    public void mined(UUID uuid, String block) {
+        String ore = OreAlerts.plainName(block);
+        PlayerData data = players.get(uuid);
+        if (settings.alertOres.contains(ore) && data != null && (data.env == null || !data.env.bypass)) {
+            ores.computeIfAbsent(uuid, id -> new OreAlerts()).mined(ore, System.currentTimeMillis());
+        }
+    }
+
+    private void tellOres(PlayerData data, boolean leaving) {
+        OreAlerts mined = ores.get(data.uuid);
+        String what = mined == null ? null : mined.finished(System.currentTimeMillis(), leaving);
+        if (what != null) {
+            platform.alert(Text.color("&c&lVigil &8> &f" + data.name + " &7mined &b" + what), data.name);
+            if (settings.logToConsole) {
+                platform.log(data.name + " mined " + what);
+            }
         }
     }
 

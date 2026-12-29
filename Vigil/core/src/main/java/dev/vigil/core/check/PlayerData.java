@@ -36,6 +36,7 @@ public final class PlayerData {
     private final AimCheck aim = new AimCheck(this);
     private final ClickCheck clicks = new ClickCheck(this);
     private final BlockCheck blocks = new BlockCheck(this);
+    private final InventoryCheck inventory = new InventoryCheck(this);
     private final TimerCheck timer = new TimerCheck(this);
     private final PlacedBlocks placed = new PlacedBlocks(this);
     final Setback setback = new Setback(this);
@@ -75,6 +76,8 @@ public final class PlayerData {
     /** From 26.3 the server learns the position from the teleport confirmation; no movement packet repeats it. */
     private volatile boolean positionInConfirm;
 
+    /** Whether the menu the server opened last has rows of nine. */
+    private volatile boolean chestOpen;
     private String brand = "unknown";
 
     public PlayerData(Engine engine, UUID uuid, String name, int protocol) {
@@ -112,6 +115,10 @@ public final class PlayerData {
     public void updateEnvironment(Environment now) {
         now.ping = transactions.roundTrip;
         env = history.add(now);
+    }
+
+    public void onMenuOpened(boolean chest) {
+        chestOpen = chest;
     }
 
     // ---- Client packets ----------------------------------------------------------------------------------
@@ -211,6 +218,9 @@ public final class PlayerData {
             velocity.onTick(env);
             movement.onTick(env);
             direction.onTick(env);
+            if (yaw != lastYaw || pitch != lastPitch) {
+                inventory.onTurn();
+            }
             aim.onTick(hasRot);
             setback.remember();
         }
@@ -227,6 +237,7 @@ public final class PlayerData {
             combat.discard();
             blocks.discard();
         }
+        inventory.endTick();
         clicks.onTick();
         velocity.endTick();
         tick++;
@@ -267,6 +278,7 @@ public final class PlayerData {
         combat.onAttack(entityId, env);
         velocity.onAttack();
         movement.onAttack();
+        inventory.onAttack();
         lastAttackTick = tick;
         lastTarget = entityId;
         return settings().cancelHits && violations.cancelsHits(now);
@@ -338,6 +350,13 @@ public final class PlayerData {
         // Only players who may fly get leeway: anyone can send this packet at any time.
         if (e != null && e.canFly) {
             exemptMovement(5);
+        }
+    }
+
+    /** {@code window} is 0 for the player's own inventory, which opens without telling the server. */
+    public void onWindowClick(int window, int slot, boolean shift) {
+        if (active()) {
+            inventory.onClick(slot, shift, window != 0 && chestOpen);
         }
     }
 
@@ -432,6 +451,7 @@ public final class PlayerData {
     }
 
     public int containerOpened() {
+        inventory.onOpen();
         int epoch = windowEpoch;
         return transactions.allocate(() -> {
             if (epoch == windowEpoch) {

@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientAttack;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientHeldItemChange;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerAbilities;
@@ -69,6 +70,10 @@ final class ClientPackets {
             data.onHeldSlot(new WrapperPlayClientHeldItemChange(event).getSlot());
         } else if (type == PacketType.Play.Client.PLAYER_ABILITIES) {
             data.onAbilities(new WrapperPlayClientPlayerAbilities(event).isFlying());
+        } else if (type == PacketType.Play.Client.CLICK_WINDOW) {
+            WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
+            data.onWindowClick(click.getWindowId(), click.getSlot(),
+                    click.getWindowClickType() == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE);
         } else if (type == PacketType.Play.Client.CLOSE_WINDOW) {
             data.onClientCloseWindow();
         } else if (type == PacketType.Play.Client.PLUGIN_MESSAGE) {

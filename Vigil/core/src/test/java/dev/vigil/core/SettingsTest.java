@@ -29,6 +29,11 @@ public final class SettingsTest {
         Results.check("settings under a check's old name still count", !Settings.parse(old).enabled(CheckType.PLACE_REACH)
                 && CheckType.byId("place-reach") == CheckType.PLACE_REACH
                 && CheckType.byId("block-place-interaction") == CheckType.PLACE_REACH);
+        Results.check("old files watch the default ores", s.alertOres.equals(new Settings().alertOres));
+        old.setProperty("alerts.ores", " Emerald_Ore ,gold_ore");
+        Results.check("own ores", Settings.parse(old).alertOres.toString().equals("[emerald_ore, gold_ore]"));
+        old.setProperty("alerts.ores", "");
+        Results.check("no ores", !Settings.parse(old).alertOres.contains("diamond_ore"));
         Results.check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
                 && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
     }

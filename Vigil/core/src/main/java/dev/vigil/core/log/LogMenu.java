@@ -96,6 +96,9 @@ public final class LogMenu {
         if (id.startsWith("velocity")) {
             return "slime_ball";
         }
+        if (id.startsWith("inventory")) {
+            return "chest";
+        }
         if (id.contains("place") || id.startsWith("break")) {
             return "stone";
         }

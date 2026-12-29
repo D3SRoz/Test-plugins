@@ -36,6 +36,8 @@ public enum CheckType {
     PLACE_FACE("place-face", "Placed on a face that cannot be seen", 4, false, false),
     PLACE_AIR("place-air", "Placed a block against thin air", 4, false, false),
     BREAK_REACH("break-reach", "Broke a block from too far away (Nuker)", 4, false, false),
+    INVENTORY_LOOK("inventory-look", "Clicked in an inventory while looking around or fighting", 4, false, false),
+    INVENTORY_STEAL("inventory-steal", "Emptied a chest too fast or too evenly (ChestStealer)", 3, false, false),
     PING_WITHHELD("ping-withheld", "Kept playing without answering pings", 5, true, false),
     BAD_PACKETS("badpackets", "Sent something a real client cannot send", 10, true, false);
 

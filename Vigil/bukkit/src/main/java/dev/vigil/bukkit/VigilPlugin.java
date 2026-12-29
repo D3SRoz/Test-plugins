@@ -56,6 +56,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         spectating = new Spectating(tasks);
         commands = new VigilCommands(this, engine, menus, spectating);
         Bukkit.getPluginManager().registerEvents(menus, this);
+        Bukkit.getPluginManager().registerEvents(new WorldListener(engine), this);
         Bukkit.getPluginManager().registerEvents(spectating, this);
         if (tasks.isFolia()) {
             for (Player player : Bukkit.getOnlinePlayers()) {
