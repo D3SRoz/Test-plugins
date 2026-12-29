@@ -488,6 +488,7 @@ public final class PlayerData {
             level = (old == null ? 0 : old) + amount;
             levels.put(type, level);
         }
+        engine.log.record(uuid, name, type, detail, now);
         if (type.cancelsHits) {
             cancelHitsUntil = now + 1000;
         }

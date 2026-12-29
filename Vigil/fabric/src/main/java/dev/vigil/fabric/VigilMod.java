@@ -2,10 +2,12 @@ package dev.vigil.fabric;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import dev.vigil.core.BlockTraits;
 import dev.vigil.core.CheckType;
 import dev.vigil.core.Engine;
 import dev.vigil.core.Environment;
+import dev.vigil.core.FlagLog;
 import dev.vigil.core.Platform;
 import dev.vigil.core.Settings;
 import dev.vigil.packets.PacketBridge;
@@ -16,6 +18,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -54,12 +57,14 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
             LOGGER.error("Cannot read {}, using defaults", config, e);
             settings = new Settings();
         }
-        engine = new Engine(this, settings);
+        FlagLog flags = FlagLog.open(config.resolveSibling("vigil-flags.tsv"), LOGGER::warn);
+        engine = new Engine(this, settings, flags);
         PacketBridge bridge = new PacketBridge(engine);
         ServerLifecycleEvents.SERVER_STARTING.register(starting -> {
             server = starting;
             PacketEvents.getAPI().getEventManager().registerListener(bridge);
         });
+        ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> flags.close());
         ServerTickEvents.END_SERVER_TICK.register(ticking -> {
             for (ServerPlayer player : ticking.getPlayerList().getPlayers()) {
                 if (engine.find(player.getUUID()) != null) {
@@ -68,8 +73,9 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
                 }
             }
         });
-        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> dispatcher.register(
-                Commands.literal("vigil").requires(VigilMod::isStaff)
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
+            dispatcher.register(Commands.literal("logs").requires(VigilMod::isStaff).then(logs()));
+            dispatcher.register(Commands.literal("vigil").requires(VigilMod::isStaff)
                         .then(Commands.literal("alerts").executes(c -> {
                             UUID uuid = c.getSource().getPlayerOrException().getUUID();
                             boolean nowMuted = muted.add(uuid) || !muted.remove(uuid);
@@ -82,6 +88,7 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
                                     return reply(c.getSource(), target == null ? "No such player online"
                                             : name + ": " + engine.describe(target.getUUID()));
                                 })))
+                        .then(Commands.literal("logs").then(logs()))
                         .then(Commands.literal("checks").executes(c -> {
                             for (CheckType type : CheckType.values()) {
                                 reply(c.getSource(), (engine.settings().enabled(type) ? "[on] " : "[off] ")
@@ -96,8 +103,21 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
                             } catch (IOException e) {
                                 return reply(c.getSource(), "Reload failed: " + e.getMessage());
                             }
-                        }))));
+                        })));
+        });
         LOGGER.info("Watching with {} checks", CheckType.values().length);
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, String> logs() {
+        return Commands.argument("player", StringArgumentType.word())
+                .suggests((c, builder) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), builder))
+                .executes(c -> {
+                    for (String line : engine.logs(StringArgumentType.getString(c, "player"))) {
+                        // The console would print the color codes.
+                        reply(c.getSource(), c.getSource().isPlayer() ? line : line.replaceAll("\u00a7.", ""));
+                    }
+                    return 1;
+                });
     }
 
     private static boolean isStaff(CommandSourceStack source) {

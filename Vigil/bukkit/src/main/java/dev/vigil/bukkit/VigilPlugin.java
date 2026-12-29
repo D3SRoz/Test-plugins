@@ -3,6 +3,7 @@ package dev.vigil.bukkit;
 import com.github.retrooper.packetevents.PacketEvents;
 import dev.vigil.core.CheckType;
 import dev.vigil.core.Engine;
+import dev.vigil.core.FlagLog;
 import dev.vigil.core.Platform;
 import dev.vigil.core.Settings;
 import dev.vigil.packets.PacketBridge;
@@ -30,6 +31,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     private Tasks tasks;
     private PlayerScanner scanner;
     private Engine engine;
+    private FlagLog flags;
     private PacketBridge bridge;
 
     @Override
@@ -43,7 +45,8 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         }
         tasks = new Tasks(this);
         scanner = new PlayerScanner();
-        engine = new Engine(this, settings);
+        flags = FlagLog.open(getDataFolder().toPath().resolve("flags.tsv"), getLogger()::warning);
+        engine = new Engine(this, settings, flags);
         bridge = new PacketBridge(engine);
         PacketEvents.getAPI().getEventManager().registerListener(bridge);
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -66,6 +69,9 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     public void onDisable() {
         if (bridge != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(bridge);
+        }
+        if (flags != null) {
+            flags.close();
         }
     }
 
@@ -127,10 +133,18 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         getLogger().info(message);
     }
 
-    // ---- /vigil ------------------------------------------------------------------------------------------
+    // ---- /vigil and /logs ------------------------------------------------------------------------------------------
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("logs")) {
+            if (args.length == 0) {
+                reply(sender, "/logs <player>");
+            } else {
+                logs(sender, args[0]);
+            }
+            return true;
+        }
         String action = args.length == 0 ? "" : args[0].toLowerCase();
         if (action.equals("alerts") && sender instanceof Player) {
             UUID uuid = ((Player) sender).getUniqueId();
@@ -140,6 +154,8 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
             Player target = Bukkit.getPlayer(args[1]);
             reply(sender, target == null ? "No such player online"
                     : target.getName() + ": " + engine.describe(target.getUniqueId()));
+        } else if (action.equals("logs") && args.length > 1) {
+            logs(sender, args[1]);
         } else if (action.equals("checks")) {
             for (CheckType type : CheckType.values()) {
                 reply(sender, (engine.settings().enabled(type) ? ChatColor.GREEN : ChatColor.RED) + type.id
@@ -153,23 +169,30 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
                 reply(sender, "Reload failed: " + e.getMessage());
             }
         } else {
-            reply(sender, "/vigil alerts | info <player> | checks | reload");
+            reply(sender, "/vigil alerts | info <player> | logs <player> | checks | reload");
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1) {
+        if (args.length != 1 || command.getName().equals("logs")) {
+            // Null offers the names of online players.
             return null;
         }
         List<String> out = new ArrayList<>();
-        for (String option : new String[]{"alerts", "info", "checks", "reload"}) {
+        for (String option : new String[]{"alerts", "info", "logs", "checks", "reload"}) {
             if (option.startsWith(args[0].toLowerCase())) {
                 out.add(option);
             }
         }
         return out;
+    }
+
+    private void logs(CommandSender to, String player) {
+        for (String line : engine.logs(player)) {
+            reply(to, line);
+        }
     }
 
     private static void reply(CommandSender to, String message) {

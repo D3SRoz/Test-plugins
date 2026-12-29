@@ -10,9 +10,13 @@ commands:
     description: Vigil anticheat
     usage: /vigil
     permission: vigil.admin
+  logs:
+    description: Every check a player has failed
+    usage: /logs <player>
+    permission: vigil.admin
 permissions:
   vigil.admin:
-    description: Use /vigil
+    description: Use /vigil and /logs
     default: op
   vigil.alerts:
     description: See alerts
