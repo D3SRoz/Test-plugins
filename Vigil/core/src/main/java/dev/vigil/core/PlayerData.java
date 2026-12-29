@@ -68,6 +68,8 @@ public final class PlayerData {
     private int teleportsActive;
     private int teleportResponses;
     private int teleportTick;
+    /** From 26.3 the server learns the position from the teleport confirmation; no movement packet repeats it. */
+    private volatile boolean positionInConfirm;
 
     private boolean hasSafe;
     private double safeX, safeY, safeZ;
@@ -145,7 +147,7 @@ public final class PlayerData {
         if (hasRot && Math.abs(npitch) > 90.01f) {
             flag(CheckType.BAD_PACKETS, 1, "pitch " + round(npitch));
         }
-        if (hasPos && hasRot && teleportsActive > 0 && teleportResponses < teleportsActive) {
+        if (!positionInConfirm && hasPos && hasRot && teleportsActive > 0 && teleportResponses < teleportsActive) {
             teleportResponses++;
             place(nx, ny, nz, nyaw, npitch, onGround);
             return;
@@ -175,6 +177,23 @@ public final class PlayerData {
         movedThisTick = true;
         if (!explicitTicks) {
             endTick(now);
+        }
+    }
+
+    /** Call before the first packet when the server is 26.3 or newer. */
+    public void expectPositionInConfirm() {
+        positionInConfirm = true;
+    }
+
+    /** 26.3 and newer servers. Ignored unless a teleport is due: anyone can send this packet at any time. */
+    public void onTeleportConfirm(double nx, double ny, double nz, float nyaw, float npitch) {
+        if (!(finite(nx) && finite(ny) && finite(nz) && finite(nyaw) && finite(npitch))) {
+            flag(CheckType.BAD_PACKETS, 5, "non-finite position");
+            return;
+        }
+        if (teleportResponses < teleportsActive) {
+            teleportResponses++;
+            place(nx, ny, nz, nyaw, npitch, false);
         }
     }
 
@@ -395,11 +414,20 @@ public final class PlayerData {
     }
 
     public void entityMoved(int id, double ex, double ey, double ez) {
-        entities.moveBy(id, ex, ey, ez);
+        entityMoved(id, ex, ey, ez, EntityTracker.INTERPOLATION);
+    }
+
+    /** {@code ticks} is how long the client takes to show the entity there. */
+    public void entityMoved(int id, double ex, double ey, double ez, int ticks) {
+        entities.moveBy(id, ex, ey, ez, ticks);
     }
 
     public void entityPlaced(int id, double ex, double ey, double ez) {
-        entities.moveTo(id, ex, ey, ez);
+        entityPlaced(id, ex, ey, ez, EntityTracker.INTERPOLATION);
+    }
+
+    public void entityPlaced(int id, double ex, double ey, double ez, int ticks) {
+        entities.moveTo(id, ex, ey, ez, ticks);
     }
 
     public void entityRemoved(int id) {

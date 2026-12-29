@@ -40,7 +40,7 @@ public final class BlockTraits {
             return STICKY | OTHER | (n.equals("HONEY_BLOCK") ? BOUNCY : 0);
         }
         if (n.startsWith("SLIME") || n.contains("PISTON") || n.endsWith("_BED") || n.equals("BED_BLOCK")
-                || n.contains("SHULKER_BOX")) {
+                || n.contains("SHULKER_BOX") || n.equals("SHELF_MUSHROOM")) {
             return BOUNCY | OTHER;
         }
         if (n.equals("BLUE_ICE")) {

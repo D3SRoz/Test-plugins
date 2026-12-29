@@ -72,6 +72,9 @@ final class SimulatedClient implements Platform {
         engine.settings().cancelHits = false;
         engine.settings().decayPerMinute = 0;
         data = engine.player(new UUID(1, seed), "Tester", protocol);
+        if (protocol >= 777) {
+            data.expectPositionInConfirm();
+        }
         data.entities.spawn(TARGET, "PLAYER", tx, ty, tz);
         serverTick();
         for (int i = 0; i < 80; i++) {
@@ -126,12 +129,25 @@ final class SimulatedClient implements Platform {
             sentX = px;
             sentY = py;
             sentZ = pz;
-            reply(t -> data.onMove(true, true, false, px, py, pz, pyaw, ppitch, t));
+            if (protocol >= 777) {
+                reply(t -> data.onTeleportConfirm(px, py, pz, pyaw, ppitch));
+            } else {
+                reply(t -> data.onMove(true, true, false, px, py, pz, pyaw, ppitch, t));
+            }
         });
     }
 
+    /** As {@link #confirmTeleport}, but to another place. */
+    void teleportBy(double dx, double dyaw) {
+        send(() -> {
+            x += dx;
+            yaw += (float) dyaw;
+        });
+        confirmTeleport();
+    }
+
     void moveTarget(double nx, double nz) {
-        data.entities.moveBy(TARGET, nx - sx, 0, nz - sz);
+        data.entityMoved(TARGET, nx - sx, 0, nz - sz);
         sx = nx;
         sz = nz;
         send(() -> {

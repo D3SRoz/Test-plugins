@@ -1,10 +1,10 @@
 # Vigil
 
-Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.2), and one for Fabric 26.2 dedicated servers.
+Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.3), and one for Fabric 26.2 and 26.3 dedicated servers.
 
 ## Install
 
-1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
+1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer (2.14 or newer on 26.3) in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
 2. Add the Vigil jar and start the server.
 3. Watch the alerts for a few days, then set `punish.enabled=true` in `vigil.properties`.
 

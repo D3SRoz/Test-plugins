@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 /** Plain main-method tests, so they run with nothing but a JDK: legit play must be silent, cheats must not. */
 public final class DetectionTest {
-    private static final int[] PROTOCOLS = {47, 340, 763, 776};
+    private static final int[] PROTOCOLS = {47, 340, 763, 776, 777};
     private static int passed, failed;
 
     public static void main(String[] args) {
@@ -43,6 +43,8 @@ public final class DetectionTest {
             cheats(protocol);
             disablers(protocol);
         }
+        confirmedTeleports();
+        steppedPaths();
         geometry();
         punishment();
         settings();
@@ -458,6 +460,44 @@ public final class DetectionTest {
 
     // ---- Unit checks -------------------------------------------------------------------------------------
 
+    /** 26.3: the confirmation carries the position, and nothing else excuses the jump. */
+    private static void confirmedTeleports() {
+        legit("far teleports", 777, 7, c -> {
+            for (int i = 0; i < 10; i++) {
+                run(c, 40);
+                int[] ids = c.data.beginTeleport();
+                c.ping(ids[0]);
+                c.teleportBy(100, 70);
+                c.ping(ids[1]);
+            }
+        });
+        SimulatedClient c = new SimulatedClient(777, 7);
+        double x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("unasked confirmation is ignored", c.data.x == x);
+        c.ping(c.data.beginTeleport()[0]);
+        c.forward = 0;
+        run(c, 10);
+        x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("due confirmation moves the player", c.data.x == x + 50);
+    }
+
+    /** 26.3: one packet can hold a path out and back, and the target may be hit anywhere on it. */
+    private static void steppedPaths() {
+        SimulatedClient c = new SimulatedClient(777, 7);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, 2, 0, 5);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, -2, 0, 10);
+        run(c, 7);
+        check("path in between still counts", top(c) > SimulatedClient.GROUND + 3.7);
+        run(c, 20);
+        check("finished path is forgotten", top(c) < SimulatedClient.GROUND + 1.9);
+    }
+
+    private static double top(SimulatedClient c) {
+        return EntityTracker.possibleBox(c.data.entities.get(SimulatedClient.TARGET), 1).maxY;
+    }
+
     private static void geometry() {
         Box box = Box.block(0, 0, 3);
         check("ray distance", Math.abs(box.rayDistance(0.5, 0.5, 0, 0, 0) - 3) < 1e-9);
@@ -466,6 +506,9 @@ public final class DetectionTest {
         check("point distance", Math.abs(box.distance(0.5, 0.5, 0) - 3) < 1e-9);
         check("traits", BlockTraits.of("cave_air") == BlockTraits.AIR && BlockTraits.of("STATIONARY_WATER") == BlockTraits.LIQUID
                 && (BlockTraits.of("oak_trapdoor") & BlockTraits.CLIMB) != 0 && BlockTraits.of("STONE") == BlockTraits.OTHER);
+        check("26.3 blocks", (BlockTraits.of("shelf_mushroom") & BlockTraits.BOUNCY) != 0
+                && (BlockTraits.of("straw_bed") & BlockTraits.BOUNCY) != 0
+                && BlockTraits.of("poplar_shelf") == BlockTraits.OTHER && BlockTraits.of("red_shrub") == BlockTraits.OTHER);
     }
 
     private static void punishment() {
