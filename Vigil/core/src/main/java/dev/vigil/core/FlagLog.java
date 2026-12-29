@@ -5,8 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -19,20 +21,49 @@ import java.util.function.Consumer;
 
 /**
  * Every check each player has ever failed, for /logs. Unlike the score this never decays, and it survives relogs
- * and restarts. One tab-separated line per player and check, written by a thread of its own.
+ * and restarts. One tab-separated line per player and check, written by a thread of its own: uuid, name, check, flags,
+ * time and detail of the last one, then count, time, ping and detail of each recent burst.
  */
 public final class FlagLog {
+    private static final int BURSTS = 10;
+    private static final long BURST_MS = 5000;
+
+    /** Flags in quick succession. A cheat fails several times a second, and that must not push out what came before. */
+    static final class Burst {
+        final long start;
+        long count;
+        int ping;
+        String detail;
+
+        Burst(long start, long count, int ping, String detail) {
+            this.start = start;
+            this.count = count;
+            this.ping = ping;
+            this.detail = detail;
+        }
+    }
+
     static final class Entry {
         final CheckType type;
         long count;
         long last;
         String detail;
+        /** Newest first. */
+        final Deque<Burst> recent = new ArrayDeque<>();
 
         Entry(CheckType type, long count, long last, String detail) {
             this.type = type;
             this.count = count;
             this.last = last;
             this.detail = detail;
+        }
+
+        Entry copy() {
+            Entry copy = new Entry(type, count, last, detail);
+            for (Burst burst : recent) {
+                copy.recent.add(new Burst(burst.start, burst.count, burst.ping, burst.detail));
+            }
+            return copy;
         }
     }
 
@@ -101,13 +132,24 @@ public final class FlagLog {
     }
 
     /** Called from network threads. */
-    synchronized void record(UUID uuid, String name, CheckType type, String detail, long now) {
+    synchronized void record(UUID uuid, String name, CheckType type, String detail, int ping, long now) {
         History history = players.computeIfAbsent(uuid, id -> new History());
         history.name = name;
         Entry entry = history.entries.computeIfAbsent(type, t -> new Entry(t, 0, 0, ""));
         entry.count++;
         entry.last = now;
         entry.detail = detail;
+        Burst burst = entry.recent.peekFirst();
+        if (burst != null && Math.abs(now - burst.start) < BURST_MS) {
+            burst.count++;
+            burst.ping = ping;
+            burst.detail = detail;
+        } else {
+            entry.recent.addFirst(new Burst(now, 1, ping, detail));
+            if (entry.recent.size() > BURSTS) {
+                entry.recent.removeLast();
+            }
+        }
         dirty = true;
     }
 
@@ -136,7 +178,7 @@ public final class FlagLog {
         History history = players.get(uuid);
         if (history != null) {
             for (Entry entry : history.entries.values()) {
-                out.add(new Entry(entry.type, entry.count, entry.last, entry.detail));
+                out.add(entry.copy());
             }
         }
         Collections.sort(out, (a, b) -> Long.compare(b.last, a.last));
@@ -152,6 +194,10 @@ public final class FlagLog {
         try {
             UUID uuid = UUID.fromString(part[0]);
             Entry entry = new Entry(type, Long.parseLong(part[3]), Long.parseLong(part[4]), part[5].trim());
+            for (int i = 6; i + 3 < part.length; i += 4) {
+                entry.recent.addLast(new Burst(Long.parseLong(part[i + 1]), Long.parseLong(part[i]),
+                        Integer.parseInt(part[i + 2]), part[i + 3].trim()));
+            }
             History history = players.computeIfAbsent(uuid, id -> new History());
             history.name = part[1];
             history.entries.put(type, entry);
@@ -170,7 +216,12 @@ public final class FlagLog {
             for (Entry entry : player.getValue().entries.values()) {
                 out.append(player.getKey()).append('\t').append(clean(player.getValue().name)).append('\t')
                         .append(entry.type.id).append('\t').append(entry.count).append('\t').append(entry.last)
-                        .append('\t').append(clean(entry.detail)).append('\n');
+                        .append('\t').append(clean(entry.detail));
+                for (Burst burst : entry.recent) {
+                    out.append('\t').append(burst.count).append('\t').append(burst.start).append('\t')
+                            .append(burst.ping).append('\t').append(clean(burst.detail));
+                }
+                out.append('\n');
             }
         }
         return out.toString();

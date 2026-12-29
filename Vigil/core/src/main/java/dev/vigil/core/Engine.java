@@ -78,18 +78,8 @@ public final class Engine {
 
     /** Every check a player has ever failed, for /logs. The player may be offline. */
     public List<String> logs(String name) {
-        UUID uuid = null;
-        // Whoever has the name now comes before whoever had it when they were flagged.
-        for (PlayerData data : players.values()) {
-            if (name.equalsIgnoreCase(data.name)) {
-                uuid = data.uuid;
-                name = data.name;
-            }
-        }
-        if (uuid == null) {
-            uuid = log.find(name);
-            name = uuid == null ? name : log.name(uuid);
-        }
+        UUID uuid = whoIs(name);
+        name = nameOf(uuid, name);
         List<FlagLog.Entry> entries = log.of(uuid);
         List<String> lines = new ArrayList<>();
         if (entries.isEmpty()) {
@@ -111,9 +101,38 @@ public final class Engine {
         return lines;
     }
 
+    /** The /logs menu, or null if the player never failed a check. */
+    public LogMenu logMenu(String name) {
+        UUID uuid = whoIs(name);
+        List<FlagLog.Entry> entries = log.of(uuid);
+        if (entries.isEmpty()) {
+            return null;
+        }
+        PlayerData data = players.get(uuid);
+        return new LogMenu(uuid, nameOf(uuid, name), data == null ? new ArrayList<>() : data.status(), entries, settings,
+                System.currentTimeMillis());
+    }
+
+    /** Whoever has the name now comes before whoever had it when they were flagged. Null if it is unknown. */
+    private UUID whoIs(String name) {
+        for (PlayerData data : players.values()) {
+            if (name.equalsIgnoreCase(data.name)) {
+                return data.uuid;
+            }
+        }
+        return log.find(name);
+    }
+
+    private String nameOf(UUID uuid, String fallback) {
+        PlayerData data = uuid == null ? null : players.get(uuid);
+        String name = data == null ? log.name(uuid) : data.name;
+        return name == null ? fallback : name;
+    }
+
     static String ago(long ms) {
-        long minutes = Math.max(0, ms) / 60000;
-        return minutes < 1 ? "just now" : minutes < 60 ? minutes + "m ago"
+        long seconds = Math.max(0, ms) / 1000;
+        long minutes = seconds / 60;
+        return seconds < 5 ? "just now" : minutes < 1 ? seconds + "s ago" : minutes < 60 ? minutes + "m ago"
                 : minutes < 48 * 60 ? minutes / 60 + "h ago" : minutes / (24 * 60) + "d ago";
     }
 

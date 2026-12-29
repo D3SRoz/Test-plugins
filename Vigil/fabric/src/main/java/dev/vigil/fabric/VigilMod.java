@@ -115,7 +115,11 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
         return Commands.argument("player", StringArgumentType.word())
                 .suggests((c, builder) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), builder))
                 .executes(c -> {
-                    for (String line : engine.logs(StringArgumentType.getString(c, "player"))) {
+                    String name = StringArgumentType.getString(c, "player");
+                    if (c.getSource().getEntity() instanceof ServerPlayer viewer && LogScreen.open(viewer, engine, name)) {
+                        return 1;
+                    }
+                    for (String line : engine.logs(name)) {
                         // The console would print the color codes.
                         reply(c.getSource(), c.getSource().isPlayer() ? line : line.replaceAll("\u00a7.", ""));
                     }
