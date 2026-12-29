@@ -2,7 +2,7 @@ name: PunishmentGUI
 version: '${project.version}'
 main: dev.d3sroz.punishment.PunishmentPlugin
 api-version: '1.21'
-description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker, player reports and staff chat.
+description: GUI punishments with an in-game reason and duration editor, proof links and a private alt checker, player reports, staff chat, vanish, freeze and mod mode.
 author: D3SRoz
 # Loading first gives this plugin /ban, /mute, /kick, /alts and others when Essentials is installed.
 loadbefore: [Essentials]
@@ -66,6 +66,28 @@ commands:
     description: Lift a player's active mute.
     usage: /unmute <player> [reason]
     permission: punishment.revoke
+  vanish:
+    description: Hide from players, or show yourself again.
+    usage: /vanish
+    permission: punishment.vanish
+    aliases: [v]
+  freeze:
+    description: Freeze a player in place, or release them.
+    usage: /freeze <player>
+    permission: punishment.freeze
+  unfreeze:
+    description: Release a frozen player.
+    usage: /unfreeze <player>
+    permission: punishment.freeze
+  modmode:
+    description: Swap your items for staff tools, and back.
+    usage: /modmode
+    permission: punishment.modmode
+    aliases: [mod, staffmode]
+  inspect:
+    description: Look at a player's items without touching them.
+    usage: /inspect <player>
+    permission: punishment.inspect
   staffchat:
     description: Send a staff message, or switch your chat to staff chat.
     usage: /staffchat [message]
@@ -106,6 +128,11 @@ permissions:
       punishment.notify: true
       punishment.reports: true
       punishment.staffchat: true
+      punishment.vanish: true
+      punishment.vanish.see: true
+      punishment.freeze: true
+      punishment.modmode: true
+      punishment.inspect: true
   punishment.admin:
     description: Everything, including the in-game editor.
     default: op
@@ -158,6 +185,21 @@ permissions:
     default: false
   punishment.notify:
     description: Receive staff notifications.
+    default: false
+  punishment.vanish:
+    description: Hide from players.
+    default: false
+  punishment.vanish.see:
+    description: See vanished staff.
+    default: false
+  punishment.freeze:
+    description: Freeze and release players.
+    default: false
+  punishment.modmode:
+    description: Use mod mode.
+    default: false
+  punishment.inspect:
+    description: Look at players' items.
     default: false
   punishment.staffchat:
     description: Read and write staff chat.

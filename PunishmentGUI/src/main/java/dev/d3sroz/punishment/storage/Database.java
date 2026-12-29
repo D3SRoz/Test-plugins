@@ -71,6 +71,7 @@ public final class Database implements AutoCloseable {
             closed_at      INTEGER,
             closed_by      TEXT
         )""",
+        "CREATE TABLE IF NOT EXISTS frozen (uuid TEXT PRIMARY KEY)",
         "CREATE INDEX IF NOT EXISTS idx_reports_open ON reports (closed_at)"
     };
 

@@ -1,12 +1,14 @@
 package dev.d3sroz.punishment.gui;
 
 import dev.d3sroz.punishment.config.Configuration;
+import dev.d3sroz.punishment.config.Messages;
 import dev.d3sroz.punishment.gui.menu.AltsMenu;
 import dev.d3sroz.punishment.gui.menu.ConfirmMenu;
 import dev.d3sroz.punishment.gui.menu.DurationEditorMenu;
 import dev.d3sroz.punishment.gui.menu.DurationMenu;
 import dev.d3sroz.punishment.gui.menu.EditorMenu;
 import dev.d3sroz.punishment.gui.menu.HistoryMenu;
+import dev.d3sroz.punishment.gui.menu.InspectMenu;
 import dev.d3sroz.punishment.gui.menu.PunishMenu;
 import dev.d3sroz.punishment.gui.menu.PunishmentListMenu;
 import dev.d3sroz.punishment.gui.menu.PunishmentMenu;
@@ -15,6 +17,7 @@ import dev.d3sroz.punishment.gui.menu.ReasonEditorMenu;
 import dev.d3sroz.punishment.gui.menu.ReasonMenu;
 import dev.d3sroz.punishment.gui.menu.ReportReasonMenu;
 import dev.d3sroz.punishment.gui.menu.ReportsMenu;
+import dev.d3sroz.punishment.gui.menu.TeleportMenu;
 import dev.d3sroz.punishment.model.PlayerRecord;
 import dev.d3sroz.punishment.model.PresetReason;
 import dev.d3sroz.punishment.model.Punishment;
@@ -31,6 +34,7 @@ import dev.d3sroz.punishment.util.MainThread;
 import dev.d3sroz.punishment.util.Permissions;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
@@ -151,6 +155,25 @@ public final class Menus {
         if (allowed(viewer, Permissions.REPORTS)) {
             load(viewer, reports.findOpen(viewer), open -> new ReportsMenu(viewer, this, open).open());
         }
+    }
+
+    // --- Staff tools ---------------------------------------------------------
+
+    public void openTeleport(Player viewer) {
+        if (allowed(viewer, Permissions.MOD_MODE)) {
+            new TeleportMenu(viewer).open();
+        }
+    }
+
+    public void openInspect(Player viewer, PlayerRecord target) {
+        if (!allowed(viewer, Permissions.INSPECT)) {
+            return;
+        }
+        if (Bukkit.getPlayer(target.uuid()) == null) {
+            config.messages().send(viewer, "error.not-online", Messages.value("player", target.name()));
+            return;
+        }
+        new InspectMenu(viewer, this, target).open();
     }
 
     // --- Editing -----------------------------------------------------------

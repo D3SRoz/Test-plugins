@@ -27,9 +27,34 @@ staff:
 chat:
   staff: "<dark_aqua>[<aqua>Staff<dark_aqua>] <white><player><gray>: <aqua><message>"
   admin: "<dark_red>[<red>Admin<dark_red>] <white><player><gray>: <red><message>"
-  on: "<green>Your chat now goes to <channel> chat. Run the command again to go back."
-  off: "<gray>Your chat is public again."
+  enabled: "<green>Your chat now goes to <channel> chat. Run the command again to go back."
+  disabled: "<gray>Your chat is public again."
   lost: "<red>You no longer have access to that chat, so your message was not sent. Your chat is public again."
+
+vanish:
+  enabled: "<green>You are now hidden from players."
+  disabled: "<gray>Players can see you again."
+  reminder: "<aqua>You are vanished"
+  no-chat: "<red>You are vanished, so your message was not sent. Use /sc, or /vanish to show yourself first."
+
+freeze:
+  title: "<aqua><bold>You are frozen"
+  subtitle: "<white>Stay online and answer staff in chat"
+  started: "<aqua>Staff froze you to check something. Do not log out. Only staff can read what you type."
+  released: "<green>You can move again."
+  no-commands: "<red>You cannot use that while frozen."
+  not-frozen: "<red><player> is not frozen."
+  chat: "<aqua>[Frozen] <white><player><gray>: <white><message>"
+  logged-out: "<red><player> logged out while frozen. <aqua>[Click to punish]"
+  staff-on: "<gray><white><staff></white> froze <white><player></white>"
+  staff-off: "<gray><white><staff></white> released <white><player></white>"
+
+mod-mode:
+  enabled: "<green>Mod mode is on. Your items are safe until you leave."
+  disabled: "<gray>Mod mode is off. You have your items back."
+  nothing-there: "<red>There is no block close enough in that direction."
+  nobody: "<red>There are no players to check."
+  visiting: "<gray>Checking on <white><player>"
 
 report:
   sent: "<green>Thanks. Staff have been told about <player>."

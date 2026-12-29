@@ -46,7 +46,7 @@ public final class Items {
     }
 
     /** A decorative pane with no tooltip. */
-    static ItemStack filler(Material material) {
+    public static ItemStack filler(Material material) {
         ItemStack item = new ItemStack(material);
         item.editMeta(meta -> meta.setHideTooltip(true));
         return item;

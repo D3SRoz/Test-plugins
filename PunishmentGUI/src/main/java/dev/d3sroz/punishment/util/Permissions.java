@@ -14,6 +14,11 @@ public final class Permissions {
     public static final String EDITOR = "punishment.editor";
     public static final String REPORT = "punishment.report";
     public static final String REPORTS = "punishment.reports";
+    public static final String VANISH = "punishment.vanish";
+    public static final String VANISH_SEE = "punishment.vanish.see";
+    public static final String FREEZE = "punishment.freeze";
+    public static final String MOD_MODE = "punishment.modmode";
+    public static final String INSPECT = "punishment.inspect";
     public static final String NOTIFY = "punishment.notify";
     public static final String EXEMPT = "punishment.exempt";
 

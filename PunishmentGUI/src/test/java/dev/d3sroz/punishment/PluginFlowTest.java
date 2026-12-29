@@ -22,9 +22,12 @@ import java.util.stream.Stream;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
@@ -343,6 +346,69 @@ class PluginFlowTest {
     // --- Helpers -----------------------------------------------------------
 
     /** Clicks the menu item with this name, waiting for it to appear. */
+    @Test
+    void vanishHidesFromPlayersButNotStaffAndSurvivesRelog() {
+        PlayerMock player = server.addPlayer("Player");
+        PlayerMock mod = server.addPlayer("Mod");
+        mod.addAttachment(plugin, "punishment.staff", true);
+        received(staff);
+        staff.performCommand("vanish");
+        assertTrue(received(staff).contains("You are now hidden from players"));
+        assertFalse(player.canSee(staff));
+        assertTrue(mod.canSee(staff));
+        assertFalse(server.addPlayer("Late").canSee(staff));
+        assertTrue(chatAs(staff, "oops").isCancelled());
+
+        staff.disconnect();
+        staff.reconnect();
+        staff.recalculatePermissions();
+        assertFalse(player.canSee(staff));
+        staff.performCommand("vanish");
+        assertTrue(player.canSee(staff));
+        assertFalse(chatAs(staff, "hello").isCancelled());
+    }
+
+    @Test
+    void frozenPlayersStayPutAndTalkToStaffOnly() {
+        PlayerMock target = server.addPlayer("Suspect");
+        received(staff);
+        staff.performCommand("freeze Suspect");
+        assertTrue(received(staff).contains("Staff froze Suspect"));
+
+        Location from = target.getLocation();
+        PlayerMoveEvent move = new PlayerMoveEvent(target, from, from.clone().add(1, 0, 0));
+        server.getPluginManager().callEvent(move);
+        assertEquals(from.getX(), move.getTo().getX());
+        PlayerCommandPreprocessEvent home = new PlayerCommandPreprocessEvent(target, "/home");
+        server.getPluginManager().callEvent(home);
+        assertTrue(home.isCancelled());
+
+        assertTrue(chatAs(target, "why me").isCancelled());
+        assertTrue(received(staff).contains("[Frozen] Suspect: why me"));
+        target.disconnect();
+        assertTrue(received(staff).contains("Suspect logged out while frozen"));
+
+        staff.performCommand("unfreeze Suspect");
+        await("release", () -> received(staff).contains("released Suspect"));
+    }
+
+    @Test
+    void modModeGivesToolsAndReturnsEverything() {
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        staff.getInventory().setItem(3, sword);
+        staff.performCommand("modmode");
+        assertEquals(Material.SPYGLASS, staff.getInventory().getItem(3).getType());
+        assertTrue(staff.getAllowFlight());
+
+        staff.disconnect();
+        staff.reconnect();
+        staff.recalculatePermissions();
+        staff.performCommand("modmode");
+        assertEquals(sword, staff.getInventory().getItem(3));
+        assertFalse(staff.getInventory().contains(Material.RED_BED));
+        assertFalse(staff.getAllowFlight());
+    }
+
     private void click(String name, ClickType type) {
         await("button '" + name + "'", () -> slotOf(name) >= 0);
         staff.simulateInventoryClick(staff.getOpenInventory(), type, slotOf(name));

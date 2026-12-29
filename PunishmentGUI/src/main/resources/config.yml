@@ -27,7 +27,15 @@ alts:
   # every player would otherwise look like an alt of everyone else.
   ignore-local-addresses: true
 
+freeze:
+  # The only commands a frozen player can use.
+  allowed-commands: [msg, tell, w, r, reply]
+
+mod-mode:
+  # Take staff back to where they were when they leave mod mode.
+  return-on-leave: true
+
 essentials:
-  # Turn off /ban, /mute, /kick and the IP bans from Essentials, so every punishment goes through
+  # Turn off /ban, /mute, /kick, the IP bans and /vanish from Essentials, so they all go through
   # this plugin. Needs a restart.
   disable-punishments: true

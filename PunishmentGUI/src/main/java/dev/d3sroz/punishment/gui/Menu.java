@@ -12,6 +12,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** A chest menu whose slots run an action when clicked. {@link MenuListener} delivers the clicks. */
 public abstract class Menu implements InventoryHolder {
@@ -52,7 +53,7 @@ public abstract class Menu implements InventoryHolder {
         draw();
     }
 
-    protected final void set(int slot, ItemStack item) {
+    protected final void set(int slot, @Nullable ItemStack item) {
         inventory.setItem(slot, item);
         actions.remove(slot);
     }
@@ -62,7 +63,8 @@ public abstract class Menu implements InventoryHolder {
         actions.put(slot, action);
     }
 
-    private void drawFrame() {
+    /** Fills the edge. Menus that need every slot can override this. */
+    protected void drawFrame() {
         int size = inventory.getSize();
         for (int slot = 0; slot < size; slot++) {
             boolean edge = slot < 9 || slot >= size - 9 || slot % 9 == 0 || slot % 9 == 8;

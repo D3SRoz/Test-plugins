@@ -24,15 +24,29 @@ Menu-based bans, mutes, kicks and warnings for Paper servers (1.21.x and newer, 
 | `/reports` | View and close open reports | `punishment.reports` |
 | `/staffchat [message]`, `/sc` | Staff chat, or switch your chat to it | `punishment.staffchat` |
 | `/adminchat [message]`, `/ac` | Admin chat, or switch your chat to it | `punishment.adminchat` |
+| `/vanish`, `/v` | Hide from players, or show yourself | `punishment.vanish` |
+| `/freeze <player>`, `/unfreeze <player>` | Hold a player in place, or release them | `punishment.freeze` |
+| `/modmode`, `/mod` | Swap your items for staff tools, and back | `punishment.modmode` |
+| `/inspect <player>` | Look at an online player's items and ender chest | `punishment.inspect` |
 | `/punisheditor` | Edit reasons and durations | `punishment.editor` |
 | `/punisheditor reload` | Reload the config files | `punishment.editor` |
 
-`punishment.staff` covers the four punishment types, history, alts, adding proof, reports, staff chat
-and notifications.
+`punishment.staff` covers the four punishment types, history, alts, adding proof, reports, staff chat,
+notifications, vanish (and seeing vanished staff, `punishment.vanish.see`), freeze, mod mode and inspect.
 `punishment.admin` adds lifting punishments, removing proof, one-off custom durations, admin chat,
 staff history and the editor.
 Each type also has its own node (`punishment.ban`, `.mute`, `.kick`, `.warn`).
 Players with `punishment.exempt` cannot be punished; nobody has it by default.
+
+## Staff tools
+
+- **Vanish** hides staff from the player list, the server list count, mobs, and join and quit messages.
+  It lasts through relogs. Right-clicking a chest shows a copy, so the lid does not move; sneak to open it.
+- **Freeze** stops moving, commands, items and damage. What the player types goes to staff only. It lasts
+  through relogs and restarts, staff are told if they log out, and it ends when they are kicked or banned.
+- **Mod mode** keeps a player's items, game mode and position inside their own player data and hands out a
+  hotbar of tools: jump, player list, random check, inspect, freeze, punish, reports, vanish and leave.
+  Make sure nobody is in mod mode before removing the plugin, because only the plugin can give items back.
 
 ## Files in `plugins/PunishmentGUI`
 

@@ -19,7 +19,9 @@ public record Settings(
         int reportCooldownSeconds,
         boolean notifyAltsOnJoin,
         boolean ignoreLocalAddresses,
-        boolean disableEssentialsPunishments) {
+        boolean disableEssentialsPunishments,
+        Set<String> frozenCommands,
+        boolean modModeReturns) {
 
     public static Settings load(FileConfiguration config, Logger logger) {
         return new Settings(
@@ -31,7 +33,9 @@ public record Settings(
                 config.getInt("report.cooldown-seconds"),
                 config.getBoolean("alts.notify-on-join"),
                 config.getBoolean("alts.ignore-local-addresses"),
-                config.getBoolean("essentials.disable-punishments"));
+                config.getBoolean("essentials.disable-punishments"),
+                new HashSet<>(lowerCase(config.getStringList("freeze.allowed-commands"))),
+                config.getBoolean("mod-mode.return-on-leave"));
     }
 
     private static Set<PunishmentType> readTypes(FileConfiguration config, String path, Logger logger) {

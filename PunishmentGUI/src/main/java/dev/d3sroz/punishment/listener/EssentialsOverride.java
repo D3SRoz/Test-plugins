@@ -13,14 +13,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.server.ServerLoadEvent;
 
 /**
- * Removes the punishment commands of Essentials under every name they have. Its own
+ * Removes the punishment and vanish commands of Essentials under every name they have. Its own
  * disabled-commands setting leaves names such as /eban and /essentials:ban working.
  */
 public final class EssentialsOverride implements Listener {
 
     private static final String ESSENTIALS = "Essentials";
-    private static final Set<String> PUNISHMENTS = Set.of(
-            "ban", "tempban", "banip", "tempbanip", "unban", "unbanip", "mute", "kick");
+    private static final Set<String> REPLACED = Set.of(
+            "ban", "tempban", "banip", "tempbanip", "unban", "unbanip", "mute", "kick", "vanish");
 
     private final Configuration config;
     private final Logger logger;
@@ -43,13 +43,13 @@ public final class EssentialsOverride implements Listener {
                 .toList();
         names.forEach(commands::remove);
         if (!names.isEmpty()) {
-            logger.info("Turned off the Essentials punishment commands");
+            logger.info("Turned off the Essentials punishment and vanish commands");
         }
     }
 
     private static boolean isEssentialsPunishment(Command command) {
         return command instanceof PluginCommand owned
                 && owned.getPlugin().getName().equals(ESSENTIALS)
-                && PUNISHMENTS.contains(owned.getName());
+                && REPLACED.contains(owned.getName());
     }
 }

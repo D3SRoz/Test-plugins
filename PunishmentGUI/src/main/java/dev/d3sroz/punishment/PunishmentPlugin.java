@@ -5,10 +5,10 @@ import dev.d3sroz.punishment.chat.ChatChannel;
 import dev.d3sroz.punishment.command.ChannelCommand;
 import dev.d3sroz.punishment.command.EditorCommand;
 import dev.d3sroz.punishment.command.IssueCommand;
+import dev.d3sroz.punishment.command.PlayerActionCommand;
 import dev.d3sroz.punishment.command.PlayerMenuCommand;
 import dev.d3sroz.punishment.command.ProofCommand;
 import dev.d3sroz.punishment.command.ReportCommand;
-import dev.d3sroz.punishment.command.ReportsCommand;
 import dev.d3sroz.punishment.command.RevokeCommand;
 import dev.d3sroz.punishment.config.Configuration;
 import dev.d3sroz.punishment.config.Messages;
@@ -26,7 +26,16 @@ import dev.d3sroz.punishment.service.PunishmentService;
 import dev.d3sroz.punishment.service.ReportService;
 import dev.d3sroz.punishment.service.StaffNotifier;
 import dev.d3sroz.punishment.service.TargetResolver;
+import dev.d3sroz.punishment.staff.FreezeListener;
+import dev.d3sroz.punishment.staff.FreezeService;
+import dev.d3sroz.punishment.staff.ModModeListener;
+import dev.d3sroz.punishment.staff.ModModeService;
+import dev.d3sroz.punishment.staff.SilentContainerListener;
+import dev.d3sroz.punishment.staff.StaffTools;
+import dev.d3sroz.punishment.staff.VanishListener;
+import dev.d3sroz.punishment.staff.VanishService;
 import dev.d3sroz.punishment.storage.Database;
+import dev.d3sroz.punishment.storage.FreezeRepository;
 import dev.d3sroz.punishment.storage.PlayerRepository;
 import dev.d3sroz.punishment.storage.PunishmentRepository;
 import dev.d3sroz.punishment.storage.ReportRepository;
@@ -75,8 +84,17 @@ public class PunishmentPlugin extends JavaPlugin {
         Menus menus = new Menus(config, punishmentRepository, punishments, proof, alts, reports, prompts,
                 targets, mainThread);
 
+        VanishService vanish = new VanishService(this, messages);
+        FreezeService freeze = new FreezeService(new FreezeRepository(database), punishments, messages, staff,
+                mainThread);
+        ModModeService modMode = new ModModeService(this, config, vanish);
+
         listen(prompts); // Before the channels: a prompt answer is not a chat message.
         listen(channels);
+        listen(new FreezeListener(freeze, config));
+        listen(new VanishListener(vanish, messages));
+        listen(new SilentContainerListener(vanish, modMode, mainThread));
+        listen(new ModModeListener(modMode, vanish, freeze, menus, messages, mainThread));
         listen(new MenuListener(mainThread));
         listen(new EssentialsOverride(config, getLogger()));
         listen(new MuteListener(punishments, config));
@@ -100,11 +118,20 @@ public class PunishmentPlugin extends JavaPlugin {
         command("staffchat", new ChannelCommand(channels, ChatChannel.STAFF));
         command("adminchat", new ChannelCommand(channels, ChatChannel.ADMIN));
         command("report", new ReportCommand(targets, reports, menus, messages));
-        command("reports", new ReportsCommand(menus, messages));
+        command("reports", new PlayerActionCommand(messages, menus::openReports));
+        command("vanish", new PlayerActionCommand(messages, vanish::toggle));
+        command("modmode", new PlayerActionCommand(messages, modMode::toggle));
+        command("freeze", new PlayerMenuCommand(targets, messages, freeze::toggle));
+        command("unfreeze", new PlayerMenuCommand(targets, messages, freeze::unfreeze));
+        command("inspect", new PlayerMenuCommand(targets, messages, menus::openInspect));
         command("punisheditor", new EditorCommand(menus, config));
 
         // Covers /reload, where players are already online.
-        getServer().getOnlinePlayers().forEach(punishments::refresh);
+        getServer().getOnlinePlayers().forEach(player -> {
+            punishments.refresh(player);
+            vanish.onJoin(player);
+        });
+        StaffTools.start(this, vanish, freeze, modMode);
     }
 
     @Override
