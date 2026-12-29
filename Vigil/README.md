@@ -26,13 +26,15 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 ## How it decides
 
 - Pings are placed around knockback, teleports and entity movement, so a check knows what the player had seen when they acted.
+- A client that plays on for seconds without answering pings is flagged and loses its hits, and the pings are treated as answered.
+- Setbacks only go to positions the server itself accepted.
 - Every violation adds to one score, weighted by how strong that evidence is. The score decays over time.
 - A punishment needs the score **and** two different checks. One faulty check cannot punish anyone.
 
 ## Known limits
 
 - Movement checks set an upper bound; they do not simulate every collision. Small gains next to walls, and movement in water, webs, vehicles or with an elytra, are not judged.
-- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them.
+- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
 - X-ray, ESP and other display-only cheats send no unusual packets. Use Paper's built-in anti-xray.
 - Client brands are trivially faked. Treat them as a hint.
 

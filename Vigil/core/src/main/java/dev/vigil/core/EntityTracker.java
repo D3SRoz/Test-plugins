@@ -13,6 +13,8 @@ public final class EntityTracker {
     private static final long INTERPOLATION_MS = 250;
     /** After a stall many pings are answered in one client tick, so ticks have to pass as well. */
     private static final int INTERPOLATION_TICKS = 4;
+    /** Clients that are idle, or hide their ticks, have certainly caught up after this long. */
+    private static final long INTERPOLATION_LIMIT_MS = 2000;
     private static final int MAX_SAMPLES = 200;
 
     private static final class Sample {
@@ -101,7 +103,8 @@ public final class EntityTracker {
                 if (e.samples.size() > MAX_SAMPLES || second.confirmedIndex >= 0
                         && transactions.confirmed - second.confirmedIndex >= INTERPOLATION_PINGS
                         && now - second.confirmedAt >= INTERPOLATION_MS
-                        && clientTick - second.confirmedTick >= INTERPOLATION_TICKS) {
+                        && (clientTick - second.confirmedTick >= INTERPOLATION_TICKS
+                        || now - second.confirmedAt >= INTERPOLATION_LIMIT_MS)) {
                     e.samples.poll();
                 } else {
                     break;

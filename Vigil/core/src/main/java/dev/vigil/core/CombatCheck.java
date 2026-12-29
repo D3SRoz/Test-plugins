@@ -17,11 +17,15 @@ final class CombatCheck {
         }
     }
 
+    /** Longer than the 20 ticks an idle client may leave between movement packets. */
+    private static final int MAX_PINGS_WAITING = 25;
+
     private final PlayerData data;
     private final List<Hit> hits = new ArrayList<>();
     private int swings;
     private int uses;
     private int releases;
+    private int pingsWaiting;
     private double reachBuffer, hitboxBuffer, swingBuffer, blockBuffer;
 
     CombatCheck(PlayerData data) {
@@ -30,7 +34,7 @@ final class CombatCheck {
 
     void discard() {
         hits.clear();
-        swings = uses = releases = 0;
+        swings = uses = releases = pingsWaiting = 0;
     }
 
     void onSwing() {
@@ -77,7 +81,18 @@ final class CombatCheck {
         }
     }
 
+    /** Hits normally wait for the tick to end. A client that reports no more ticks must not escape judgement. */
+    void onPingAnswer(Environment env) {
+        if (!hits.isEmpty() && ++pingsWaiting >= MAX_PINGS_WAITING) {
+            judge(env, false);
+        }
+    }
+
     void onTick(Environment env) {
+        judge(env, data.tickAccurate());
+    }
+
+    private void judge(Environment env, boolean oneTick) {
         if (!hits.isEmpty()) {
             if (swings == 0 && !env.spear) {
                 swingBuffer++;
@@ -87,7 +102,7 @@ final class CombatCheck {
             } else {
                 swingBuffer = Math.max(0, swingBuffer - 0.05);
             }
-            if (data.tickAccurate()) {
+            if (oneTick) {
                 int first = hits.get(0).target;
                 for (Hit hit : hits) {
                     if (hit.target != first) {

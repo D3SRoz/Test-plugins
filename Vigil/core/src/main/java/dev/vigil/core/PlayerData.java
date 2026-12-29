@@ -19,6 +19,8 @@ public final class PlayerData {
     static final int PROTOCOL_1_21 = 767;
     /** From here clients send an explicit end-of-tick packet. */
     static final int PROTOCOL_1_21_2 = 768;
+    /** How long a teleport or push may stay half-confirmed before it stops excusing movement. */
+    static final int MAX_UNCERTAIN_TICKS = 20;
 
     public final UUID uuid;
     public final int protocol;
@@ -50,12 +52,22 @@ public final class PlayerData {
     int lastTarget = -1;
     int lastSlotChangeTick = -1000;
     int containersOpen;
+    /** Changes whenever the server closes a window, so an open that is still in flight cannot outlive it. */
+    private int windowEpoch;
     private int exemptUntil = 60;
     private boolean movedThisTick;
+    /**
+     * Whether this client's end-of-tick packets reach us. Servers before 1.21.2 never see them, and a cheat may
+     * leave them out; until one arrives every movement packet counts as a tick, as for older clients.
+     */
+    private boolean explicitTicks;
+    private double extraMoves;
+    private long lastWithheldFlag;
     private int heldSlot = -1;
 
     private int teleportsActive;
     private int teleportResponses;
+    private int teleportTick;
 
     private boolean hasSafe;
     private double safeX, safeY, safeZ;
@@ -82,7 +94,7 @@ public final class PlayerData {
 
     /** True when every client tick is visible to us, even while the player stands still. */
     boolean tickAccurate() {
-        return protocol <= PROTOCOL_1_8 || protocol >= PROTOCOL_1_21_2;
+        return protocol <= PROTOCOL_1_8 || explicitTicks;
     }
 
     boolean active() {
@@ -91,7 +103,7 @@ public final class PlayerData {
     }
 
     boolean movementExempt() {
-        return tick < exemptUntil || teleportsActive > 0;
+        return tick < exemptUntil || teleportsActive > 0 && tick - teleportTick <= MAX_UNCERTAIN_TICKS;
     }
 
     void exemptMovement(int ticks) {
@@ -151,9 +163,17 @@ public final class PlayerData {
             pitch = npitch;
             return;
         }
+        if (explicitTicks && movedThisTick) {
+            // Vanilla moves once per tick. Count the extra move as a tick of its own, so the timer sees it too.
+            endTick(now);
+            if (++extraMoves > 3 && active()) {
+                extraMoves = 2;
+                flag(CheckType.BAD_PACKETS, 1, "several moves in one tick");
+            }
+        }
         advance(hasPos, hasRot, onGround, nx, ny, nz, nyaw, npitch);
         movedThisTick = true;
-        if (protocol < PROTOCOL_1_21_2) {
+        if (!explicitTicks) {
             endTick(now);
         }
     }
@@ -162,6 +182,8 @@ public final class PlayerData {
         if (protocol < PROTOCOL_1_21_2) {
             return;
         }
+        explicitTicks = true;
+        extraMoves = Math.max(0, extraMoves - 0.05);
         if (!movedThisTick && hasPosition) {
             advance(false, false, ground, x, y, z, yaw, pitch);
         }
@@ -198,6 +220,7 @@ public final class PlayerData {
 
     private void endTick(long now) {
         movedThisTick = false;
+        dropOverduePings(now);
         if (active()) {
             combat.onTick(env);
             blocks.onTick(env);
@@ -210,6 +233,16 @@ public final class PlayerData {
         velocity.endTick();
         tick++;
         decay(now);
+    }
+
+    private void dropOverduePings(long now) {
+        if (transactions.expireOverdue(now)) {
+            entities.prune(now, tick);
+            if (active() && now - lastWithheldFlag >= 1000) {
+                lastWithheldFlag = now;
+                flag(CheckType.PING_WITHHELD, 1, "no answer for 5 seconds");
+            }
+        }
     }
 
     private void place(double nx, double ny, double nz, float nyaw, float npitch, boolean onGround) {
@@ -231,6 +264,7 @@ public final class PlayerData {
         if (!active()) {
             return false;
         }
+        dropOverduePings(now);
         combat.onAttack(entityId, env);
         velocity.onAttack();
         movement.onAttack();
@@ -289,7 +323,10 @@ public final class PlayerData {
         if (flying && active() && tick > 60 && !e.canFly && !e.unmodelled) {
             flag(CheckType.BAD_PACKETS, 1, "toggled flight without permission");
         }
-        exemptMovement(5);
+        // Only players who may fly get leeway: anyone can send this packet at any time.
+        if (e != null && e.canFly) {
+            exemptMovement(5);
+        }
     }
 
     public void onClientCloseWindow() {
@@ -321,6 +358,7 @@ public final class PlayerData {
         entities.prune(now, tick);
         if (active()) {
             timer.onPingAnswer(now);
+            combat.onPingAnswer(env);
         }
         return true;
     }
@@ -333,7 +371,10 @@ public final class PlayerData {
 
     /** Two pings go around the teleport: the client's reply must arrive between their answers. */
     public int[] beginTeleport() {
-        int before = transactions.allocate(() -> teleportsActive++);
+        int before = transactions.allocate(() -> {
+            teleportsActive++;
+            teleportTick = tick;
+        });
         int after = transactions.allocate(() -> {
             teleportsActive = Math.max(0, teleportsActive - 1);
             teleportResponses = Math.min(teleportResponses, teleportsActive);
@@ -370,10 +411,16 @@ public final class PlayerData {
     }
 
     public int containerOpened() {
-        return transactions.allocate(() -> containersOpen = 1);
+        int epoch = windowEpoch;
+        return transactions.allocate(() -> {
+            if (epoch == windowEpoch) {
+                containersOpen = 1;
+            }
+        });
     }
 
     public void onServerCloseWindow() {
+        windowEpoch++;
         containersOpen = 0;
     }
 
@@ -383,7 +430,7 @@ public final class PlayerData {
 
     public void onWorldChange() {
         entities.clear();
-        containersOpen = 0;
+        onServerCloseWindow();
         hasSafe = false;
         heldSlot = -1;
         exemptMovement(100);
@@ -508,14 +555,18 @@ public final class PlayerData {
                 + ", score " + round(score()) + (parts.isEmpty() ? ", no violations" : ": " + String.join(", ", parts));
     }
 
+    /**
+     * Remembers where the server has the player, never where the client claims to be: a setback must not take
+     * anyone to a place the server did not let them reach.
+     */
     private void rememberSafePosition() {
         Environment e = env;
-        if (ground && lastGround && !e.noSolid && !e.unmodelled && !movementExempt()
+        if (e.covers(x, y, z) && ground && lastGround && !e.noSolid && !e.unmodelled && !movementExempt()
                 && tick - lastMovementFlagTick > 20) {
             hasSafe = true;
-            safeX = x;
-            safeY = y;
-            safeZ = z;
+            safeX = e.scanX;
+            safeY = e.scanY;
+            safeZ = e.scanZ;
         }
     }
 
