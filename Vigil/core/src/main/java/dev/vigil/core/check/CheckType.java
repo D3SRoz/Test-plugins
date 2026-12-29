@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
 
 /**
  * Every detection. {@code weight} is how much one violation adds to a player's combined suspicion score:
@@ -52,12 +52,12 @@ public enum CheckType {
     }
 
     /** What this check was called before, so old settings and flag logs still count. */
-    String oldId() {
+    public String oldId() {
         return this == PLACE_REACH ? "place-reach" : id;
     }
 
     /** Null if there is no such check. */
-    static CheckType byId(String id) {
+    public static CheckType byId(String id) {
         for (CheckType type : values()) {
             if (type.id.equals(id) || type.oldId().equals(id)) {
                 return type;

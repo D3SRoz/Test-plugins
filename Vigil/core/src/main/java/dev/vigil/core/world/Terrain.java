@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.world;
 
 import java.util.List;
 
@@ -6,8 +6,8 @@ import java.util.List;
  * The blocks around a player over the last moments, asked at the exact position the client reports. Whatever the
  * client may still have seen counts in its favour; cells nobody looked at are {@link #UNKNOWN}.
  */
-final class Terrain {
-    static final int UNKNOWN = 1 << 16;
+public final class Terrain {
+    public static final int UNKNOWN = 1 << 16;
     /** Still water reaches 8/9 of its block unless there is more above it. */
     private static final double WATER_TOP = 0.89;
     private static final double EDGE = 1e-5;
@@ -40,7 +40,7 @@ final class Terrain {
     }
 
     /** All traits a body standing here touches. */
-    int touched(double x, double y, double z, double half, double height) {
+    public int touched(double x, double y, double z, double half, double height) {
         int seen = 0;
         for (int by = floor(y); by <= floor(y + height); by++) {
             seen |= layer(x, by, z, half);
@@ -49,7 +49,7 @@ final class Terrain {
     }
 
     /** Whether a body standing here may be in a liquid; false only when that is certain. */
-    boolean maybeLiquid(double x, double y, double z, double half, double height) {
+    public boolean maybeLiquid(double x, double y, double z, double half, double height) {
         int feet = floor(y);
         int here = layer(x, feet, z, half);
         int above = layer(x, feet + 1, z, half);
@@ -66,7 +66,7 @@ final class Terrain {
     }
 
     /** Whether a body here is in still water in every recent look at the place, the newest included. */
-    boolean certainlyWater(double x, double y, double z, double half) {
+    public boolean certainlyWater(double x, double y, double z, double half) {
         int by = floor(y);
         boolean first = true;
         for (Environment e : recent) {
@@ -88,7 +88,7 @@ final class Terrain {
     }
 
     /** Traits of what could hold a player up with their feet at this height; OTHER, UNKNOWN or neither matters. */
-    int support(double x, double y, double z, double half, double slack) {
+    public int support(double x, double y, double z, double half, double slack) {
         int below = floor(y - 0.001);
         int seen = layer(x, below, z, half - EDGE + slack);
         // Fences and walls are taller than their block.
@@ -98,12 +98,12 @@ final class Terrain {
         return seen;
     }
 
-    boolean knowsFloor(double x, double y, double z, double half) {
+    public boolean knowsFloor(double x, double y, double z, double half) {
         return ((layer(x, floor(y - 0.5), z, half) | layer(x, floor(y - 1), z, half)) & UNKNOWN) == 0;
     }
 
     /** Lowest and highest slipperiness the floor below this position may have had. */
-    double[] slipperiness(double x, double y, double z, double half) {
+    public double[] slipperiness(double x, double y, double z, double half) {
         double low = 1, high = 0;
         for (double depth : new double[]{0.5, 1}) {
             int by = floor(y - depth);
@@ -128,7 +128,7 @@ final class Terrain {
         return new double[]{low, high};
     }
 
-    static int floor(double v) {
+    public static int floor(double v) {
         return (int) Math.floor(v);
     }
 }

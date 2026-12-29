@@ -1,4 +1,8 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Text;
+import dev.vigil.core.world.Box;
+import dev.vigil.core.world.Environment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +39,7 @@ final class BlockCheck {
     void onDig(int x, int y, int z, Environment env) {
         double distance = distance(Box.block(x, y, z));
         if (distance > reach(env) + 0.4 && !env.unmodelled && !data.movementExempt()) {
-            data.flag(CheckType.BREAK_REACH, 1, PlayerData.round(distance) + " blocks");
+            data.flag(CheckType.BREAK_REACH, 1, Text.round(distance) + " blocks");
         }
     }
 
@@ -46,7 +50,7 @@ final class BlockCheck {
         Box box = Box.block(x, y, z);
         double distance = distance(box);
         if (distance > reach(env) + 0.3) {
-            data.flag(CheckType.PLACE_REACH, 1, PlayerData.round(distance) + " blocks");
+            data.flag(CheckType.PLACE_REACH, 1, Text.round(distance) + " blocks");
             return;
         }
         if (!visible(face, x, y, z)) {

@@ -1,11 +1,17 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
 
-import java.util.ArrayDeque;
+import dev.vigil.core.Engine;
+import dev.vigil.core.Protocol;
+import dev.vigil.core.Settings;
+import dev.vigil.core.Text;
+import dev.vigil.core.latency.EntityTracker;
+import dev.vigil.core.latency.Transactions;
+import dev.vigil.core.world.Environment;
+import dev.vigil.core.world.EnvironmentHistory;
+
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -13,13 +19,6 @@ import java.util.UUID;
  * locks; the only thing crossing threads is the published {@link Environment}.
  */
 public final class PlayerData {
-    static final int PROTOCOL_1_8 = 47;
-    static final int PROTOCOL_1_13 = 393;
-    static final int PROTOCOL_1_17 = 755;
-    static final int PROTOCOL_1_18_2 = 758;
-    static final int PROTOCOL_1_21 = 767;
-    /** From here clients send an explicit end-of-tick packet. */
-    static final int PROTOCOL_1_21_2 = 768;
     /** How long a teleport or push may stay half-confirmed before it stops excusing movement. */
     static final int MAX_UNCERTAIN_TICKS = 20;
 
@@ -27,7 +26,7 @@ public final class PlayerData {
     public final int protocol;
     public final Transactions transactions = new Transactions();
     public final EntityTracker entities = new EntityTracker(transactions);
-    volatile String name;
+    public volatile String name;
     final Engine engine;
 
     private final MovementCheck movement = new MovementCheck(this);
@@ -37,10 +36,13 @@ public final class PlayerData {
     private final ClickCheck clicks = new ClickCheck(this);
     private final BlockCheck blocks = new BlockCheck(this);
     private final TimerCheck timer = new TimerCheck(this);
+    private final PlacedBlocks placed = new PlacedBlocks(this);
+    final Setback setback = new Setback(this);
+    private final Violations violations = new Violations(this);
 
     /** Null until the server has ticked the player once. */
-    volatile Environment env;
-    private final ArrayDeque<Environment> history = new ArrayDeque<>();
+    public volatile Environment env;
+    private final EnvironmentHistory history = new EnvironmentHistory();
 
     double x, y, z, dx, dy, dz;
     float yaw, pitch, lastYaw, lastPitch;
@@ -65,8 +67,6 @@ public final class PlayerData {
     private double extraMoves;
     private long lastWithheldFlag;
     private int heldSlot = -1;
-    /** Block and tick of recent placements. */
-    private final ArrayDeque<int[]> placed = new ArrayDeque<>();
 
     private int teleportsActive;
     private int teleportResponses;
@@ -74,19 +74,9 @@ public final class PlayerData {
     /** From 26.3 the server learns the position from the teleport confirmation; no movement packet repeats it. */
     private volatile boolean positionInConfirm;
 
-    private boolean hasSafe;
-    private double safeX, safeY, safeZ;
-    private int lastMovementFlagTick = -1000;
-    private int lastSetbackTick = -1000;
-
-    private final Map<CheckType, Double> levels = new EnumMap<>(CheckType.class);
-    private final Map<CheckType, Long> lastAlert = new EnumMap<>(CheckType.class);
-    private long lastDecay = System.currentTimeMillis();
-    private long cancelHitsUntil;
-    private boolean punished;
     private String brand = "unknown";
 
-    PlayerData(Engine engine, UUID uuid, String name, int protocol) {
+    public PlayerData(Engine engine, UUID uuid, String name, int protocol) {
         this.engine = engine;
         this.uuid = uuid;
         this.name = name;
@@ -99,7 +89,7 @@ public final class PlayerData {
 
     /** True when every client tick is visible to us, even while the player stands still. */
     boolean tickAccurate() {
-        return protocol <= PROTOCOL_1_8 || explicitTicks;
+        return protocol <= Protocol.V1_8 || explicitTicks;
     }
 
     boolean active() {
@@ -118,30 +108,9 @@ public final class PlayerData {
     // ---- Server tick thread ------------------------------------------------------------------------------
 
     /** Publishes a new snapshot, merged with recent ones so latency always counts in the player's favour. */
-    void updateEnvironment(Environment now) {
+    public void updateEnvironment(Environment now) {
         now.ping = transactions.roundTrip;
-        synchronized (history) {
-            history.addLast(now);
-            int stateTicks = Math.min(60, 10 + now.ping / 50);
-            while (history.size() > stateTicks) {
-                history.pollFirst();
-            }
-            Environment merged = now.copy();
-            int age = history.size();
-            // The client may still see what was there one round trip ago.
-            int worldTicks = 5 + now.ping / 50;
-            List<Environment> recent = new ArrayList<>();
-            for (Environment old : history) {
-                age--;
-                merged.mergeState(old);
-                if (age < worldTicks) {
-                    merged.mergeWorld(old);
-                    recent.add(0, old);
-                }
-            }
-            merged.terrain = new Terrain(recent);
-            env = merged;
-        }
+        env = history.add(now);
     }
 
     // ---- Client packets ----------------------------------------------------------------------------------
@@ -153,7 +122,7 @@ public final class PlayerData {
             return;
         }
         if (hasRot && Math.abs(npitch) > 90.01f) {
-            flag(CheckType.BAD_PACKETS, 1, "pitch " + round(npitch));
+            flag(CheckType.BAD_PACKETS, 1, "pitch " + Text.round(npitch));
         }
         if (!positionInConfirm && hasPos && hasRot && teleportsActive > 0 && teleportResponses < teleportsActive) {
             teleportResponses++;
@@ -167,7 +136,7 @@ public final class PlayerData {
             return;
         }
         // 1.17-1.20.6 clients repeat their position when using an item; that is not a game tick.
-        if (hasPos && hasRot && protocol >= PROTOCOL_1_17 && protocol < PROTOCOL_1_21
+        if (hasPos && hasRot && protocol >= Protocol.V1_17 && protocol < Protocol.V1_21
                 && nx == x && ny == y && nz == z) {
             yaw = nyaw;
             pitch = npitch;
@@ -206,7 +175,7 @@ public final class PlayerData {
     }
 
     public void onTickEnd(long now) {
-        if (protocol < PROTOCOL_1_21_2) {
+        if (protocol < Protocol.V1_21_2) {
             return;
         }
         explicitTicks = true;
@@ -241,7 +210,7 @@ public final class PlayerData {
             velocity.onTick(env);
             movement.onTick(env);
             aim.onTick(hasRot);
-            rememberSafePosition();
+            setback.remember();
         }
     }
 
@@ -259,7 +228,7 @@ public final class PlayerData {
         clicks.onTick();
         velocity.endTick();
         tick++;
-        decay(now);
+        violations.decay(now);
     }
 
     private void dropOverduePings(long now) {
@@ -297,7 +266,7 @@ public final class PlayerData {
         movement.onAttack();
         lastAttackTick = tick;
         lastTarget = entityId;
-        return settings().cancelHits && now < cancelHitsUntil;
+        return settings().cancelHits && violations.cancelsHits(now);
     }
 
     public void onSwing(long now) {
@@ -331,34 +300,15 @@ public final class PlayerData {
         combat.onItemUse();
         if (face >= 0 && face <= 5) {
             clicks.onPlace();
-            rememberPlaced(face, bx, by, bz);
+            placed.remember(face, bx, by, bz);
         }
         if (active() && face >= 0 && face <= 5) {
             blocks.onPlace(face, bx, by, bz, env);
         }
     }
 
-    /** The client stands on a block from the moment it places it, even if the server then refuses. */
-    private void rememberPlaced(int face, int bx, int by, int bz) {
-        int[] step = {0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, -1, 0, 0, 1, 0, 0};
-        placed.addLast(new int[]{bx + step[face * 3], by + step[face * 3 + 1], bz + step[face * 3 + 2], tick});
-        if (placed.size() > 16) {
-            placed.pollFirst();
-        }
-    }
-
-    /** Whether the player may be standing on a block they just placed. */
     boolean placedUnder(double half) {
-        int keep = 10 + env.ping / 50;
-        int below = Terrain.floor(y - 0.001);
-        for (int[] at : placed) {
-            if (tick - at[3] <= keep && at[1] == below
-                    && at[0] + 1 > Math.min(x, x - dx) - half && at[0] < Math.max(x, x - dx) + half
-                    && at[2] + 1 > Math.min(z, z - dz) - half && at[2] < Math.max(z, z - dz) + half) {
-                return true;
-            }
-        }
-        return false;
+        return placed.under(half);
     }
 
     public void onHeldSlot(int slot) {
@@ -395,7 +345,7 @@ public final class PlayerData {
         String lower = brand.toLowerCase(Locale.ROOT);
         for (String bad : settings().blockedBrands) {
             if (!bad.isEmpty() && lower.contains(bad)) {
-                engine.platform.alert(engine.color("&c&lVigil &8> &f" + name + " &7joined with client brand &f" + brand));
+                engine.platform.alert(Text.color("&c&lVigil &8> &f" + name + " &7joined with client brand &f" + brand));
                 break;
             }
         }
@@ -491,7 +441,7 @@ public final class PlayerData {
     public void onWorldChange() {
         entities.clear();
         onServerCloseWindow();
-        hasSafe = false;
+        setback.forget();
         heldSlot = -1;
         exemptMovement(100);
         velocity.clear();
@@ -512,145 +462,32 @@ public final class PlayerData {
     // ---- Violations --------------------------------------------------------------------------------------
 
     void flag(CheckType type, double amount, String detail) {
-        Settings s = settings();
-        Environment e = env;
-        if (!s.enabled(type) || e != null && e.bypass) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        double level;
-        synchronized (levels) {
-            Double old = levels.get(type);
-            level = (old == null ? 0 : old) + amount;
-            levels.put(type, level);
-        }
-        engine.log.record(uuid, name, type, detail, e == null ? -1 : e.ping, now);
-        if (type.cancelsHits) {
-            cancelHitsUntil = now + 1000;
-        }
-        if (type.setsBack) {
-            lastMovementFlagTick = tick;
-            // Never upwards: falling into the void and cheating on purpose must not be a way out.
-            if (s.setbacks && hasSafe && (e == null || safeY <= e.scanY + 2) && tick - lastSetbackTick > 10) {
-                lastSetbackTick = tick;
-                engine.platform.setback(uuid, safeX, safeY, safeZ);
-            }
-        }
-        double score = score();
-        Long last = lastAlert.get(type);
-        if (last == null || now - last >= s.alertCooldownMs) {
-            lastAlert.put(type, now);
-            String message = engine.color(s.alertFormat)
-                    .replace("%player%", name)
-                    .replace("%check%", type.id)
-                    .replace("%vl%", String.valueOf(Math.round(level)))
-                    .replace("%detail%", detail)
-                    .replace("%score%", String.valueOf(Math.round(score)));
-            engine.platform.alert(message);
-            if (s.logToConsole) {
-                engine.platform.log(name + " failed " + type.id + " (" + detail + ") ping="
-                        + (e == null ? -1 : e.ping) + " protocol=" + protocol + " score=" + round(score));
-            }
-        }
-        if (s.punish && !punished && score >= s.punishScore && differentChecks() >= s.punishMinChecks) {
-            punished = true;
-            engine.platform.log("Punishing " + name + ": " + summary());
-            engine.platform.runCommand(s.punishCommand.replace("%player%", name));
-        }
-    }
-
-    /** One check alone tops out at 60% of the punishment score: a single faulty check cannot punish anyone. */
-    double score() {
-        Settings s = settings();
-        double total = 0;
-        synchronized (levels) {
-            for (Map.Entry<CheckType, Double> entry : levels.entrySet()) {
-                double part = entry.getValue() * s.weight(entry.getKey());
-                total += s.punishMinChecks > 1 ? Math.min(part, s.punishScore * 0.6) : part;
-            }
-        }
-        return total;
-    }
-
-    private int differentChecks() {
-        int count = 0;
-        synchronized (levels) {
-            for (double level : levels.values()) {
-                if (level >= 1) {
-                    count++;
-                }
-            }
-        }
-        return count;
-    }
-
-    private void decay(long now) {
-        if (now - lastDecay < 5000) {
-            return;
-        }
-        double points = settings().decayPerMinute * (now - lastDecay) / 60000.0;
-        lastDecay = now;
-        synchronized (levels) {
-            for (Map.Entry<CheckType, Double> entry : levels.entrySet()) {
-                entry.setValue(Math.max(0, entry.getValue() - points / Math.max(0.1, settings().weight(entry.getKey()))));
-            }
-        }
-        if (punished && score() < settings().punishScore / 2) {
-            punished = false;
-        }
+        violations.flag(type, amount, detail);
     }
 
     double level(CheckType type) {
-        synchronized (levels) {
-            Double level = levels.get(type);
-            return level == null ? 0 : level;
-        }
+        return violations.level(type);
     }
 
     /** For the /logs menu. */
-    List<String> status() {
+    public List<String> status() {
         Environment e = env;
         List<String> lines = new ArrayList<>();
         lines.add("&7Client: &f" + brand);
         lines.add("&7Ping: &f" + (e == null ? "?" : e.ping));
-        lines.add("&7Score right now: &f" + Math.round(score()));
+        lines.add("&7Score right now: &f" + Math.round(violations.score()));
         return lines;
     }
 
-    String summary() {
-        List<String> parts = new ArrayList<>();
-        synchronized (levels) {
-            for (Map.Entry<CheckType, Double> entry : levels.entrySet()) {
-                if (entry.getValue() >= 0.5) {
-                    parts.add(entry.getKey().id + " x" + round(entry.getValue()));
-                }
-            }
-        }
+    /** For /vigil info. */
+    public String summary() {
+        List<String> parts = violations.list();
         Environment e = env;
         return "brand " + brand + ", protocol " + protocol + ", ping " + (e == null ? "?" : e.ping)
-                + ", score " + round(score()) + (parts.isEmpty() ? ", no violations" : ": " + String.join(", ", parts));
-    }
-
-    /**
-     * Remembers where the server has the player, never where the client claims to be: a setback must not take
-     * anyone to a place the server did not let them reach.
-     */
-    private void rememberSafePosition() {
-        Environment e = env;
-        if (e.covers(x, y, z) && ground && lastGround && !e.noSolid && !e.unmodelled && !movementExempt()
-                && tick - lastMovementFlagTick > 20) {
-            hasSafe = true;
-            safeX = e.scanX;
-            safeY = e.scanY;
-            safeZ = e.scanZ;
-        }
+                + ", score " + Text.round(violations.score()) + (parts.isEmpty() ? ", no violations" : ": " + String.join(", ", parts));
     }
 
     private static boolean finite(double v) {
         return !Double.isNaN(v) && !Double.isInfinite(v);
-    }
-
-    static double round(double v) {
-        return Math.round(v * 1000) / 1000.0;
     }
 }

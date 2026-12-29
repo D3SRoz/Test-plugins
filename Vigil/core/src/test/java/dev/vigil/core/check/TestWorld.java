@@ -1,4 +1,6 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.world.BlockTraits;
 
 /** Blocks for {@link SimulatedClient} to move through: patches of whatever honest players walk, swim and climb on. */
 abstract class TestWorld {

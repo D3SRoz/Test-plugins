@@ -46,7 +46,22 @@ If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are ke
 
 JDK 25. `bash ./gradlew build`, or `bash ./gradlew -PskipFabric build` for the plugin alone. Jars land in `bukkit/build/libs` and `fabric/build/libs`. Pushing to GitHub also builds both under the Actions tab.
 
-`core` holds the checks and has no dependencies. `./gradlew :core:check` runs simulated players and cheaters through all of them. If you change a threshold, run it.
+`./gradlew :core:check` runs simulated players and cheaters through every check. If you change a threshold, run it.
+
+## Where things are
+
+| Folder | Holds |
+| --- | --- |
+| `core` | Everything that decides. No dependencies |
+| `core/.../check` | One class per group of checks, the list of all checks (`CheckType`), and per player: state (`PlayerData`), score and punishment (`Violations`), `Setback` |
+| `core/.../latency` | What a player's client has seen so far: pings and entity positions |
+| `core/.../world` | Blocks and effects around a player |
+| `core/.../log` | The saved flags, and what `/logs` shows of them |
+| `packets` | Turns PacketEvents packets into calls to `core`. Shared by both jars |
+| `bukkit` | The Spigot, Paper and Folia plugin: startup, commands, menu, reading the world |
+| `fabric` | The same for the Fabric mod |
+
+To add a check, add it to `CheckType`, flag it from a class in `check`, and give it a cheating scenario in `core/src/test/.../check/Cheats.java`. It then shows up in the settings, `/vigil checks` and `/logs` by itself.
 
 ## License
 

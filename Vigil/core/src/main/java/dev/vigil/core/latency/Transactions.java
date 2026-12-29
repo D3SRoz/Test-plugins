@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.latency;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -33,9 +33,9 @@ public final class Transactions {
     long sent;
     long confirmed;
     /** Send time of the newest answered ping: the client cannot be living earlier than this. */
-    long confirmedSentAt;
+    public long confirmedSentAt;
     /** Latest measured latency, read by the server thread. */
-    volatile int roundTrip;
+    public volatile int roundTrip;
 
     /** Reserves an id. The callback runs on the network thread once the client answers. */
     public synchronized int allocate(Runnable onConfirm) {
@@ -51,7 +51,7 @@ public final class Transactions {
         return id <= FIRST && id >= LAST;
     }
 
-    void onSent(int id, long now) {
+    public void onSent(int id, long now) {
         if (isOurs(id)) {
             pending.add(new Sent(id, now));
             sent++;
@@ -64,7 +64,7 @@ public final class Transactions {
      *
      * <p>After an outage, movement from before it arrives ahead of the answers, hence the grace period.
      */
-    boolean expireOverdue(long now) {
+    public boolean expireOverdue(long now) {
         Sent oldest = pending.peek();
         if (oldest == null || now - oldest.at <= OVERDUE_MS) {
             if (!withholding) {
@@ -86,7 +86,7 @@ public final class Transactions {
     }
 
     /** Returns true if this answered one of our pings. */
-    boolean onAnswer(int id, long now) {
+    public boolean onAnswer(int id, long now) {
         boolean known = false;
         for (Sent s : pending) {
             if (s.id == id) {

@@ -1,7 +1,7 @@
 package dev.vigil.bukkit;
 
 import dev.vigil.core.Engine;
-import dev.vigil.core.LogMenu;
+import dev.vigil.core.log.LogMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.HumanEntity;

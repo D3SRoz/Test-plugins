@@ -1,4 +1,8 @@
-package dev.vigil.core;
+package dev.vigil.core.log;
+
+import dev.vigil.core.Settings;
+import dev.vigil.core.Text;
+import dev.vigil.core.check.CheckType;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,10 +26,10 @@ public final class LogMenu {
         Icon(int slot, String item, String name, List<String> lore) {
             this.slot = slot;
             this.item = item;
-            this.name = color(name);
+            this.name = Text.color(name);
             this.lore = new ArrayList<>();
             for (String line : lore) {
-                this.lore.add(color(line));
+                this.lore.add(Text.color(line));
             }
         }
     }
@@ -34,8 +38,14 @@ public final class LogMenu {
     public final String title;
     public final List<Icon> icons = new ArrayList<>();
 
-    /** {@code status} is what is known about the player right now, empty if they are offline. */
-    LogMenu(UUID player, String name, List<String> status, List<FlagLog.Entry> entries, Settings settings, long now) {
+    /** Null if the player never failed a check. {@code status} is what is known about the player right now, empty if they are offline. */
+    public static LogMenu of(FlagLog log, UUID player, String name, List<String> status, Settings settings, long now) {
+        List<FlagLog.Entry> entries = log.of(player);
+        return entries.isEmpty() ? null : new LogMenu(player, name, status, entries, settings, now);
+    }
+
+    private LogMenu(UUID player, String name, List<String> status, List<FlagLog.Entry> entries, Settings settings,
+                    long now) {
         this.player = player;
         this.title = "Vigil logs: " + name;
         long total = 0;
@@ -59,8 +69,8 @@ public final class LogMenu {
         lore.add("&7" + entry.type.description);
         lore.add("");
         lore.add("&7Flags: &f" + entry.count);
-        lore.add("&7Last flag: &f" + Engine.ago(now - entry.last));
-        lore.add("&7Score per flag: &f" + PlayerData.round(settings.weight(entry.type)));
+        lore.add("&7Last flag: &f" + Text.ago(now - entry.last));
+        lore.add("&7Score per flag: &f" + Text.round(settings.weight(entry.type)));
         lore.add("");
         lore.add("&7Recent:");
         if (entry.recent.isEmpty()) {
@@ -68,7 +78,7 @@ public final class LogMenu {
             lore.add("&8- &f" + entry.detail);
         }
         for (FlagLog.Burst burst : entry.recent) {
-            lore.add("&8- &f" + burst.detail + " &8(" + Engine.ago(now - burst.start)
+            lore.add("&8- &f" + burst.detail + " &8(" + Text.ago(now - burst.start)
                     + (burst.ping < 0 ? "" : ", ping " + burst.ping)
                     + (burst.count > 1 ? ", " + burst.count + " flags" : "") + ")");
         }
@@ -105,9 +115,5 @@ public final class LogMenu {
             default:
                 return "blaze_rod";
         }
-    }
-
-    private static String color(String text) {
-        return text.replace('&', '\u00a7');
     }
 }

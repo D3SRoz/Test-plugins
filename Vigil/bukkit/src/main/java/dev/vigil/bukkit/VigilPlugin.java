@@ -1,14 +1,13 @@
 package dev.vigil.bukkit;
 
 import com.github.retrooper.packetevents.PacketEvents;
-import dev.vigil.core.CheckType;
 import dev.vigil.core.Engine;
-import dev.vigil.core.FlagLog;
 import dev.vigil.core.Platform;
 import dev.vigil.core.Settings;
+import dev.vigil.core.check.CheckType;
+import dev.vigil.core.log.FlagLog;
 import dev.vigil.packets.PacketBridge;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -19,7 +18,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +31,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     private Engine engine;
     private FlagLog flags;
     private LogMenus menus;
+    private VigilCommands commands;
     private PacketBridge bridge;
 
     @Override
@@ -52,6 +51,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         PacketEvents.getAPI().getEventManager().registerListener(bridge);
         Bukkit.getPluginManager().registerEvents(this, this);
         menus = new LogMenus(engine);
+        commands = new VigilCommands(this, engine, menus);
         Bukkit.getPluginManager().registerEvents(menus, this);
         if (tasks.isFolia()) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -82,7 +82,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         }
     }
 
-    private Settings loadSettings() throws IOException {
+    Settings loadSettings() throws IOException {
         return Settings.load(getDataFolder().toPath().resolve("vigil.properties"));
     }
 
@@ -140,72 +140,20 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         getLogger().info(message);
     }
 
-    // ---- /vigil and /logs ------------------------------------------------------------------------------------------
+    // ---- Commands ----------------------------------------------------------------------------------------
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equals("logs")) {
-            if (args.length == 0) {
-                reply(sender, "/logs <player>");
-            } else {
-                logs(sender, args[0]);
-            }
-            return true;
-        }
-        String action = args.length == 0 ? "" : args[0].toLowerCase();
-        if (action.equals("alerts") && sender instanceof Player) {
-            UUID uuid = ((Player) sender).getUniqueId();
-            boolean nowMuted = muted.add(uuid) || !muted.remove(uuid);
-            reply(sender, "Alerts " + (nowMuted ? "off" : "on"));
-        } else if (action.equals("info") && args.length > 1) {
-            Player target = Bukkit.getPlayer(args[1]);
-            reply(sender, target == null ? "No such player online"
-                    : target.getName() + ": " + engine.describe(target.getUniqueId()));
-        } else if (action.equals("logs") && args.length > 1) {
-            logs(sender, args[1]);
-        } else if (action.equals("checks")) {
-            for (CheckType type : CheckType.values()) {
-                reply(sender, (engine.settings().enabled(type) ? ChatColor.GREEN : ChatColor.RED) + type.id
-                        + ChatColor.GRAY + " - " + type.description);
-            }
-        } else if (action.equals("reload")) {
-            try {
-                engine.settings(loadSettings());
-                reply(sender, "Reloaded");
-            } catch (IOException e) {
-                reply(sender, "Reload failed: " + e.getMessage());
-            }
-        } else {
-            reply(sender, "/vigil alerts | info <player> | logs <player> | checks | reload");
-        }
-        return true;
+        return commands.run(sender, command, args);
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1 || command.getName().equals("logs")) {
-            // Null offers the names of online players.
-            return null;
-        }
-        List<String> out = new ArrayList<>();
-        for (String option : new String[]{"alerts", "info", "logs", "checks", "reload"}) {
-            if (option.startsWith(args[0].toLowerCase())) {
-                out.add(option);
-            }
-        }
-        return out;
+        return commands.complete(command, args);
     }
 
-    private void logs(CommandSender to, String player) {
-        if (to instanceof Player && menus.open((Player) to, player)) {
-            return;
-        }
-        for (String line : engine.logs(player)) {
-            reply(to, line);
-        }
-    }
-
-    private static void reply(CommandSender to, String message) {
-        to.sendMessage(ChatColor.RED + "Vigil " + ChatColor.DARK_GRAY + "> " + ChatColor.WHITE + message);
+    /** Returns whether the player gets no alerts from now on. */
+    boolean toggleAlerts(UUID uuid) {
+        return muted.add(uuid) || !muted.remove(uuid);
     }
 }

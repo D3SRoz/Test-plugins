@@ -1,4 +1,10 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Protocol;
+import dev.vigil.core.Text;
+import dev.vigil.core.world.BlockTraits;
+import dev.vigil.core.world.Environment;
+import dev.vigil.core.world.Terrain;
 
 /**
  * Compares each tick with the most a vanilla client could do from the previous one. It bounds the motion instead
@@ -44,7 +50,7 @@ final class MovementCheck {
         double half = 0.3 * env.scale, height = 1.8 * env.scale;
         double startX = data.x - data.dx, startY = data.y - data.dy, startZ = data.z - data.dz;
         // Until 1.13 a player had to be 0.4 deep before water counted.
-        double depth = data.protocol < PlayerData.PROTOCOL_1_13 ? 0.4 : 0;
+        double depth = data.protocol < Protocol.V1_13 ? 0.4 : 0;
         boolean water = env.terrain.certainlyWater(startX, startY + depth, startZ, half);
         double[] slip = env.terrain.slipperiness(startX, startY, startZ, half);
         if (!env.unmodelled && !data.movementExempt() && !env.bouncy) {
@@ -69,7 +75,7 @@ final class MovementCheck {
         wasWater = water;
         lastSlip = slip[1];
         // These clients keep moves under 0.03 blocks to themselves and add them to the next one they send.
-        boolean hidden = !data.movedPosition && data.protocol < PlayerData.PROTOCOL_1_18_2;
+        boolean hidden = !data.movedPosition && data.protocol < Protocol.V1_18_2;
         lastHorizontal = hidden ? 0.03 : horizontal;
         lastMoved = data.movedPosition;
     }
@@ -77,7 +83,7 @@ final class MovementCheck {
     private void vertical(Environment env, double half, double height, boolean maybeLiquid) {
         boolean ground = data.ground, lastGround = data.lastGround;
         if (ground && lastGround && data.dy > env.stepHeight + 0.01 && !data.velocityPossible() && !env.levitation) {
-            data.flag(CheckType.STEP, 1, "rose " + PlayerData.round(data.dy));
+            data.flag(CheckType.STEP, 1, "rose " + Text.round(data.dy));
         }
         double falling = (momentum - (env.slowFalling ? Math.min(env.gravity, 0.01) : env.gravity)) * 0.98;
         double carried = data.dy;
@@ -108,14 +114,14 @@ final class MovementCheck {
         if (env.levitation || data.entities.standableNear(data.x, data.y, data.z)) {
             return;
         }
-        double tolerance = data.protocol < PlayerData.PROTOCOL_1_18_2 ? 0.036 : 0.01;
+        double tolerance = data.protocol < Protocol.V1_18_2 ? 0.036 : 0.01;
         double excess = data.dy - most;
         if (excess > tolerance) {
             fly += Math.min(3.5, 1 + excess * 2);
             // One illegal launch must not make the rest of the flight legal.
             momentum = Math.min(momentum, (data.dy + most) / 2);
             if (fly > 4) {
-                data.flag(CheckType.FLY, 1, "dy " + PlayerData.round(data.dy) + ", limit " + PlayerData.round(most));
+                data.flag(CheckType.FLY, 1, "dy " + Text.round(data.dy) + ", limit " + Text.round(most));
                 fly = 2;
             }
         } else {
@@ -136,7 +142,7 @@ final class MovementCheck {
         double slack = 0.005;
         if (maybeLiquid) {
             // Depth strider moves both towards their values on land, by half as much off the ground.
-            double waterFriction = data.protocol < PlayerData.PROTOCOL_1_13 ? 0.8 : 0.9;
+            double waterFriction = data.protocol < Protocol.V1_13 ? 0.8 : 0.9;
             waterFriction += (0.546 - waterFriction) * env.waterEfficiencyMin * (data.lastLastGround ? 1 : 0.5);
             waterFriction = env.dolphin ? 0.96 : waterFriction;
             double waterAcceleration = 0.02 + Math.max(0, env.sprintSpeed - 0.02) * env.waterEfficiency
@@ -150,7 +156,7 @@ final class MovementCheck {
         }
         double carried = lastHorizontal * friction;
         double limit = carried + acceleration + slack;
-        if (data.protocol < PlayerData.PROTOCOL_1_18_2) {
+        if (data.protocol < Protocol.V1_18_2) {
             limit += lastMoved ? 0.007 : 0.037;
         }
         // Sprint jumps push forward. Without a ceiling in the way, only a full jump is a jump.
@@ -161,7 +167,7 @@ final class MovementCheck {
             limit += data.velocityAllowance();
         }
         double excess = horizontal - limit;
-        if (excess > 0 && data.protocol > PlayerData.PROTOCOL_1_8) {
+        if (excess > 0 && data.protocol > Protocol.V1_8) {
             // Since 1.9 players and mobs push each other.
             excess -= Math.min(0.3, 0.06 * data.entities.touching(data.x, data.y, data.z));
         }
@@ -169,8 +175,8 @@ final class MovementCheck {
             // Floors the server had no time to look at may have been ice.
             speed += Math.min(4, 0.8 + excess * 10) * (floorKnown ? 1 : 0.3);
             if (speed > 6) {
-                data.flag(CheckType.SPEED, 1, (water ? "swam " : "moved ") + PlayerData.round(horizontal) + ", limit "
-                        + PlayerData.round(limit));
+                data.flag(CheckType.SPEED, 1, (water ? "swam " : "moved ") + Text.round(horizontal) + ", limit "
+                        + Text.round(limit));
                 speed = 3;
             }
         } else {
@@ -180,11 +186,11 @@ final class MovementCheck {
         if (usingTicks > 5 && !maybeLiquid && !data.velocityPossible() && slip[1] < 0.7 && lastSlip < 0.7) {
             // Sprinting may go on, and with it the push from a sprint jump, but the keys count for a fifth.
             double slowed = carried + jump + (data.lastGround ? env.sprintSpeed * 0.35 + 0.02 : 0.026 * 0.35 + 0.004)
-                    + (data.protocol < PlayerData.PROTOCOL_1_18_2 ? 0.004 : 0);
+                    + (data.protocol < Protocol.V1_18_2 ? 0.004 : 0);
             if (horizontal > slowed) {
                 noSlow++;
                 if (noSlow > 8) {
-                    data.flag(CheckType.NOSLOW, 1, "moved " + PlayerData.round(horizontal) + ", limit " + PlayerData.round(slowed));
+                    data.flag(CheckType.NOSLOW, 1, "moved " + Text.round(horizontal) + ", limit " + Text.round(slowed));
                     noSlow = 5;
                 }
             } else {
@@ -234,7 +240,7 @@ final class MovementCheck {
             hopTick = -1000;
             hops++;
             if (hops > 2) {
-                data.flag(CheckType.CRITICALS, 1, "hop of " + PlayerData.round(hopHeight));
+                data.flag(CheckType.CRITICALS, 1, "hop of " + Text.round(hopHeight));
             }
         } else {
             hops = Math.max(0, hops - 0.1);

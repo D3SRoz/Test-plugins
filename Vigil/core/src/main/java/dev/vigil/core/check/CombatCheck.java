@@ -1,4 +1,10 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Protocol;
+import dev.vigil.core.Text;
+import dev.vigil.core.latency.EntityTracker;
+import dev.vigil.core.world.Box;
+import dev.vigil.core.world.Environment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +61,7 @@ final class CombatCheck {
             return;
         }
         // In 1.8 the attack key is handled before the use key, and both are swallowed on the release tick.
-        if (data.protocol <= PlayerData.PROTOCOL_1_8 && uses + releases > 0) {
+        if (data.protocol <= Protocol.V1_8 && uses + releases > 0) {
             blockBuffer++;
             if (blockBuffer > 2) {
                 data.flag(CheckType.AUTOBLOCK, 1, uses > 0 ? "hit after block" : "hit after unblock");
@@ -123,13 +129,13 @@ final class CombatCheck {
     private void geometry(Hit hit, Environment env) {
         double limit = Math.max(data.settings().maxReach, env.entityReach);
         if (env.creative) {
-            limit = Math.max(limit, data.protocol <= PlayerData.PROTOCOL_1_8 ? 6 : 5);
+            limit = Math.max(limit, data.protocol <= Protocol.V1_8 ? 6 : 5);
         }
         if (env.spear) {
             limit = Math.max(limit, 5.0);
         }
-        double margin = data.protocol <= PlayerData.PROTOCOL_1_8 ? 0.1 : 0;
-        margin += data.protocol < PlayerData.PROTOCOL_1_18_2 ? 0.03 : 0.001;
+        double margin = data.protocol <= Protocol.V1_8 ? 0.1 : 0;
+        margin += data.protocol < Protocol.V1_18_2 ? 0.03 : 0.001;
         Box box = hit.box.grow(margin);
 
         double closest = Double.POSITIVE_INFINITY;
@@ -147,7 +153,7 @@ final class CombatCheck {
             reachBuffer++;
             // A long way over is proof by itself; a hair over needs to happen twice.
             if (reachBuffer > 1 || distance > limit + 0.3) {
-                data.flag(CheckType.REACH, 1, PlayerData.round(distance) + " blocks");
+                data.flag(CheckType.REACH, 1, Text.round(distance) + " blocks");
             }
             return;
         }
@@ -163,8 +169,8 @@ final class CombatCheck {
     }
 
     private double[] eyeHeights(Environment env) {
-        double sneak = data.protocol >= 477 ? 1.27 : 1.54;
-        return data.protocol >= 393
+        double sneak = data.protocol >= Protocol.V1_14 ? 1.27 : 1.54;
+        return data.protocol >= Protocol.V1_13
                 ? new double[]{1.62 * env.scale, sneak * env.scale, 0.4 * env.scale}
                 : new double[]{1.62, sneak};
     }

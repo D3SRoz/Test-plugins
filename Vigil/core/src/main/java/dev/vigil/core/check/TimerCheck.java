@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
 
 /** Counts how much game time the client claims to have played against real time and against its own pings. */
 final class TimerCheck {

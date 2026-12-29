@@ -1,7 +1,7 @@
 package dev.vigil.bukkit;
 
-import dev.vigil.core.BlockTraits;
-import dev.vigil.core.Environment;
+import dev.vigil.core.world.BlockTraits;
+import dev.vigil.core.world.Environment;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
