@@ -27,7 +27,10 @@ public final class Settings {
     public long alertCooldownMs = 1500;
     public boolean logToConsole = true;
     public String[] blockedBrands = {"wurst", "meteor", "aristois", "liquidbounce", "impact", "sigma", "future"};
-    public String alertFormat = "&c&lVigil &8> &f%player% &7failed &f%check% &7x%vl% &8(&7%detail%&8) &7score &f%score%";
+    /** The default until 1.0.0's /logs menu. Every server's file holds a copy, so it has to be recognised there. */
+    private static final String OLD_ALERT_FORMAT =
+            "&c&lVigil &8> &f%player% &7failed &f%check% &7x%vl% &8(&7%detail%&8) &7score &f%score%";
+    public String alertFormat = "&c&lVigil &8> &f%player% &7failed &f%check% &8(&7%detail%&8) &7score &f%score%";
     private final Set<CheckType> disabled = EnumSet.noneOf(CheckType.class);
     private final Map<CheckType, Double> weights = new EnumMap<>(CheckType.class);
 
@@ -74,7 +77,10 @@ public final class Settings {
         s.decayPerMinute = number(p, "score.decay-per-minute", s.decayPerMinute);
         s.alertCooldownMs = (long) number(p, "alerts.cooldown-ms", s.alertCooldownMs);
         s.logToConsole = flag(p, "alerts.console", s.logToConsole);
-        s.alertFormat = p.getProperty("alerts.format", s.alertFormat);
+        String format = p.getProperty("alerts.format", s.alertFormat);
+        if (!format.trim().equals(OLD_ALERT_FORMAT)) {
+            s.alertFormat = format;
+        }
         String brands = p.getProperty("brands.flagged");
         if (brands != null) {
             s.blockedBrands = brands.trim().isEmpty() ? new String[0] : brands.trim().toLowerCase().split("\\s*,\\s*");

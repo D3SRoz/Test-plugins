@@ -32,6 +32,7 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     private PlayerScanner scanner;
     private Engine engine;
     private FlagLog flags;
+    private LogMenus menus;
     private PacketBridge bridge;
 
     @Override
@@ -50,6 +51,8 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
         bridge = new PacketBridge(engine);
         PacketEvents.getAPI().getEventManager().registerListener(bridge);
         Bukkit.getPluginManager().registerEvents(this, this);
+        menus = new LogMenus(engine);
+        Bukkit.getPluginManager().registerEvents(menus, this);
         if (tasks.isFolia()) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 tasks.everyTickFolia(player, () -> tick(player));
@@ -69,6 +72,10 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     public void onDisable() {
         if (bridge != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(bridge);
+        }
+        // Folia only disables plugins when it stops, and then this is not every player's own thread.
+        if (menus != null && !tasks.isFolia()) {
+            menus.closeAll();
         }
         if (flags != null) {
             flags.close();
@@ -190,6 +197,9 @@ public final class VigilPlugin extends JavaPlugin implements Listener, Platform 
     }
 
     private void logs(CommandSender to, String player) {
+        if (to instanceof Player && menus.open((Player) to, player)) {
+            return;
+        }
         for (String line : engine.logs(player)) {
             reply(to, line);
         }

@@ -524,7 +524,7 @@ public final class PlayerData {
             level = (old == null ? 0 : old) + amount;
             levels.put(type, level);
         }
-        engine.log.record(uuid, name, type, detail, now);
+        engine.log.record(uuid, name, type, detail, e == null ? -1 : e.ping, now);
         if (type.cancelsHits) {
             cancelHitsUntil = now + 1000;
         }
@@ -548,7 +548,7 @@ public final class PlayerData {
                     .replace("%score%", String.valueOf(Math.round(score)));
             engine.platform.alert(message);
             if (s.logToConsole) {
-                engine.platform.log(name + " failed " + type.id + " x" + round(level) + " (" + detail + ") ping="
+                engine.platform.log(name + " failed " + type.id + " (" + detail + ") ping="
                         + (e == null ? -1 : e.ping) + " protocol=" + protocol + " score=" + round(score));
             }
         }
@@ -605,6 +605,16 @@ public final class PlayerData {
             Double level = levels.get(type);
             return level == null ? 0 : level;
         }
+    }
+
+    /** For the /logs menu. */
+    List<String> status() {
+        Environment e = env;
+        List<String> lines = new ArrayList<>();
+        lines.add("&7Client: &f" + brand);
+        lines.add("&7Ping: &f" + (e == null ? "?" : e.ping));
+        lines.add("&7Score right now: &f" + Math.round(score()));
+        return lines;
     }
 
     String summary() {

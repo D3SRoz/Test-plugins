@@ -745,6 +745,11 @@ public final class DetectionTest {
             throw new AssertionError(e);
         }
         Settings s = Settings.parse(p);
+        java.util.Properties custom = new java.util.Properties();
+        custom.setProperty("alerts.format", "&c&lVigil &8> &f%player% &7failed &f%check% &7x%vl% &8(&7%detail%&8) &7score &f%score%");
+        check("old default alert loses its count", !Settings.parse(custom).alertFormat.contains("%vl%"));
+        custom.setProperty("alerts.format", "%player% %vl%");
+        check("own alert format is kept", Settings.parse(custom).alertFormat.equals("%player% %vl%"));
         java.util.Properties old = new java.util.Properties();
         old.setProperty("check.place-reach.enabled", "false");
         check("settings under a check's old name still count", !Settings.parse(old).enabled(CheckType.PLACE_REACH)
@@ -779,6 +784,18 @@ public final class DetectionTest {
             check("logs outlive a restart -> " + all, lines.size() == 3
                     && all.startsWith("Tester failed 2 checks, 4 flags in total")
                     && all.contains("reach x3 - ") && all.contains("just now: 3.4 blocks") && all.contains("fly x1 - "));
+            LogMenu menu = engine.logMenu("tester");
+            check("menu shows the checks and their data", menu.icons.size() == 3 && menu.title.equals("Vigil logs: Tester")
+                    && menu.icons.get(0).lore.toString().contains("Offline")
+                    && loreOf(menu, "reach").contains("3.4 blocks (just now, 3 flags)"));
+            check("menu has room for every check", 9 + CheckType.values().length <= LogMenu.ROWS * 9);
+            check("no menu without flags", engine.logMenu("Nobody") == null);
+            for (int i = 0; i < 15; i++) {
+                log.record(uuid, "Tester", CheckType.SPEED, "moved " + i, 40, 1_000_000L * i);
+            }
+            FlagLog.Entry speed = log.of(uuid).get(2);
+            check("the ten newest bursts are kept", speed.type == CheckType.SPEED && speed.count == 15
+                    && speed.recent.size() == 10 && speed.recent.peekFirst().detail.equals("moved 14"));
             check("unknown player has no logs", engine.logs("Nobody").size() == 1);
             engine.player(new java.util.UUID(1, 2), "Tester", 47);
             check("a new owner of the name is not blamed", engine.logs("Tester").size() == 1);
@@ -787,8 +804,17 @@ public final class DetectionTest {
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
         }
-        check("ages", Engine.ago(-5).equals("just now") && Engine.ago(59 * 60000L).equals("59m ago")
+        check("ages", Engine.ago(-5).equals("just now") && Engine.ago(59999).equals("59s ago") && Engine.ago(59 * 60000L).equals("59m ago")
                 && Engine.ago(47 * 3600000L).equals("47h ago") && Engine.ago(72 * 3600000L).equals("3d ago"));
+    }
+
+    private static String loreOf(LogMenu menu, String check) {
+        for (LogMenu.Icon icon : menu.icons) {
+            if (icon.name.endsWith(check)) {
+                return String.join("\n", icon.lore).replaceAll("\u00a7.", "");
+            }
+        }
+        return "";
     }
 
     // ---- Harness -----------------------------------------------------------------------------------------
