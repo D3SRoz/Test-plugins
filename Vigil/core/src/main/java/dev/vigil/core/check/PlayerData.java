@@ -286,7 +286,7 @@ public final class PlayerData {
         if (start || finish) {
             clicks.onDig(start, finish);
             if (active()) {
-                blocks.onDig(start, bx, by, bz, env);
+                blocks.onDig(bx, by, bz, env);
             }
         }
     }

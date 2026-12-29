@@ -5,7 +5,6 @@ import dev.vigil.core.world.Box;
 import dev.vigil.core.world.Environment;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** Placing and breaking: scaffold, air place, far place, nuker. */
@@ -27,9 +26,7 @@ final class BlockCheck {
 
     private final PlayerData data;
     private final List<Placement> placements = new ArrayList<>();
-    /** The first block used and the first one hit this tick. The crosshair only moves between ticks. */
-    private int[] used, hit;
-    private double rotationBuffer, faceBuffer, airBuffer, multiUseBuffer, multiHitBuffer;
+    private double rotationBuffer, faceBuffer, airBuffer;
 
     BlockCheck(PlayerData data) {
         this.data = data;
@@ -37,20 +34,9 @@ final class BlockCheck {
 
     void discard() {
         placements.clear();
-        used = hit = null;
     }
 
-    void onDig(boolean start, int x, int y, int z, Environment env) {
-        if (start) {
-            int[] at = {x, y, z};
-            if (hit != null && !Arrays.equals(hit, at) && data.tickAccurate()) {
-                multiHitBuffer++;
-                if (multiHitBuffer > 1) {
-                    data.flag(CheckType.BREAK_MULTI, 1, "two blocks in one tick");
-                }
-            }
-            hit = at;
-        }
+    void onDig(int x, int y, int z, Environment env) {
         double distance = distance(Box.block(x, y, z));
         if (distance > reach(env) + 0.4 && !env.unmodelled && !data.movementExempt()) {
             data.flag(CheckType.BREAK_REACH, 1, Text.round(distance) + " blocks");
@@ -58,14 +44,6 @@ final class BlockCheck {
     }
 
     void onPlace(int face, int x, int y, int z, Environment env) {
-        int[] at = {x, y, z};
-        if (used != null && !Arrays.equals(used, at) && data.tickAccurate()) {
-            multiUseBuffer++;
-            if (multiUseBuffer > 1) {
-                data.flag(CheckType.PLACE_MULTI, 1, "two blocks in one tick");
-            }
-        }
-        used = at;
         if (env.unmodelled || data.movementExempt()) {
             return;
         }
@@ -109,9 +87,7 @@ final class BlockCheck {
                 data.flag(CheckType.PLACE_ROTATION, 1, "not looking at the block");
             }
         }
-        discard();
-        multiUseBuffer = Math.max(0, multiUseBuffer - 0.01);
-        multiHitBuffer = Math.max(0, multiHitBuffer - 0.01);
+        placements.clear();
     }
 
     private static boolean hits(Placement p, double eye, float yaw, float pitch) {

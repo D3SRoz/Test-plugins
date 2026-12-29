@@ -35,9 +35,7 @@ public enum CheckType {
     PLACE_ROTATION("place-rotation", "Placed without looking at the block (Scaffold)", 3, false, false),
     PLACE_FACE("place-face", "Placed on a face that cannot be seen", 4, false, false),
     PLACE_AIR("place-air", "Placed a block against thin air", 4, false, false),
-    PLACE_MULTI("place-multi", "Used two different blocks in one tick", 5, false, false),
     BREAK_REACH("break-reach", "Broke a block from too far away (Nuker)", 4, false, false),
-    BREAK_MULTI("break-multi", "Started breaking two blocks in one tick (Nuker)", 5, false, false),
     PING_WITHHELD("ping-withheld", "Kept playing without answering pings", 5, true, false),
     BAD_PACKETS("badpackets", "Sent something a real client cannot send", 10, true, false);
 

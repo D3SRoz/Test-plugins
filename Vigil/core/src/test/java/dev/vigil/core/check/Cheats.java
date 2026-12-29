@@ -184,20 +184,6 @@ public final class Cheats {
                 c.later(t -> c.data.onAttack(78, t));
                 run(c, 10);
             });
-            cheat("two blocks placed at once", protocol, CheckType.PLACE_MULTI, c -> {
-                for (int i = 0; i < 3; i++) {
-                    c.later(t -> c.data.onPlace(1, (int) Math.floor(c.data.x), 63, (int) Math.floor(c.data.z)));
-                    c.later(t -> c.data.onPlace(1, (int) Math.floor(c.data.x) + 1, 63, (int) Math.floor(c.data.z)));
-                    run(c, 5);
-                }
-            });
-            cheat("two blocks broken at once", protocol, CheckType.BREAK_MULTI, c -> {
-                for (int i = 0; i < 3; i++) {
-                    c.later(t -> c.data.onDig(true, false, false, (int) Math.floor(c.data.x), 63, (int) Math.floor(c.data.z)));
-                    c.later(t -> c.data.onDig(true, false, false, (int) Math.floor(c.data.x) + 1, 63, (int) Math.floor(c.data.z)));
-                    run(c, 5);
-                }
-            });
             cheat("blink", protocol, CheckType.BLINK, c -> {
                 c.freezePackets = true;
                 run(c, 60);

@@ -40,7 +40,7 @@ If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are ke
 
 - Movement checks set an upper bound; they do not simulate every collision, so gains of a few percent can pass.
 - Movement in vehicles or with an elytra is not judged. Neither is movement next to slime, beds, pistons and shulker boxes, or falling and rising next to webs, honey and bubble columns.
-- 1.9 to 1.21.1 clients send nothing while idle, so blink, multi-target and multi-block checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
+- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
 - Steering in the air and sprint direction are only judged in the open, away from walls, liquids and other players.
 - X-ray, ESP and other display-only cheats send no unusual packets. Use Paper's built-in anti-xray.
 - Client brands are trivially faked. Treat them as a hint.
