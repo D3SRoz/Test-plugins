@@ -59,6 +59,11 @@ final class SimulatedClient implements Platform {
     // Target on the server.
     double sx = tx, sz = tz;
     boolean floor = true;
+    /** Null for an endless flat floor. */
+    TestWorld world;
+    double waterEfficiency, sprintSpeed = 0.13, jumpPower = 0.42;
+    boolean dolphin, slowFalling;
+    private boolean hitWall;
 
     SimulatedClient(int protocol, long seed) {
         this(protocol, seed, false);
@@ -161,10 +166,16 @@ final class SimulatedClient implements Platform {
 
     void serverTick() {
         Environment e = new Environment();
-        e.scan((bx, by, bz) -> floor && by < GROUND ? BlockTraits.OTHER : BlockTraits.AIR, data.x, data.y, data.z);
+        e.scan((bx, by, bz) -> world != null ? world.traits(bx, by, bz)
+                : floor && by < GROUND ? BlockTraits.OTHER : BlockTraits.AIR, data.x, data.y, data.z);
         e.entityId = SELF;
         e.ping = latency;
         e.usingItem = using;
+        e.waterEfficiency = waterEfficiency;
+        e.dolphin = dolphin;
+        e.sprintSpeed = sprintSpeed;
+        e.jumpPower = jumpPower;
+        e.slowFalling = slowFalling;
         engine.update(data.uuid, e);
         ping(data.transactions.allocate(null));
     }
@@ -222,7 +233,190 @@ final class SimulatedClient implements Platform {
         return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
     }
 
+    /** Vanilla movement with collisions, water, ice and ladders. */
+    private void worldMove() {
+        boolean old = protocol < 393;
+        double f = forward, s = strafe, length = Math.hypot(f, s);
+        if (length > 1) {
+            f /= length;
+            s /= length;
+        }
+        boolean sprint = forward > 0;
+        // Vanilla keeps sprinting while an item is in use; only the keys count for less.
+        double input = 0.98 * (using ? 0.2 : 1);
+        double yawRad = Math.toRadians(yaw);
+        if (Math.abs(my) < (old ? 0.005 : 0.003)) {
+            my = 0;
+        }
+        double deep = liquidAbove();
+        boolean water = deep > (old ? 0.4 : 0);
+        boolean start = ground;
+        if (jump) {
+            if (water && (!start || deep > 0.4)) {
+                my += 0.04;
+            } else if (start) {
+                my = jumpPower;
+                if (sprint) {
+                    mx -= Math.sin(yawRad) * 0.2;
+                    mz += Math.cos(yawRad) * 0.2;
+                }
+            }
+        }
+        double slip = 0.6;
+        if (start) {
+            int under = world.traits((int) Math.floor(x), (int) Math.floor(y - (old ? 1 : 0.5000001)), (int) Math.floor(z));
+            slip = (under & BlockTraits.ICE) != 0 ? 0.98 : 0.6;
+        }
+        double friction = (start ? slip : 1) * 0.91;
+        double accel = start ? sprintSpeed / 1.3 * (sprint ? 1.3 : 1) * 0.216 / (slip * slip * slip) : sprint ? 0.026 : 0.02;
+        if (water) {
+            double g = waterEfficiency * (start ? 1 : 0.5);
+            friction = !old && sprint ? 0.9 : 0.8;
+            friction += (0.546 - friction) * g;
+            accel = 0.02 + (sprintSpeed / 1.3 * (sprint ? 1.3 : 1) - 0.02) * g;
+            if (dolphin) {
+                friction = 0.96;
+            }
+            if (!old && sprint && liquidAt(y + 1.5)) {
+                my += (-Math.sin(Math.toRadians(pitch)) - my) * 0.085;
+            }
+        }
+        mx += (s * Math.cos(yawRad) - f * Math.sin(yawRad)) * accel * input;
+        mz += (f * Math.cos(yawRad) + s * Math.sin(yawRad)) * accel * input;
+        boolean climbing = (world.traits((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)) & BlockTraits.CLIMB) != 0;
+        if (climbing) {
+            mx = Math.max(-0.15, Math.min(0.15, mx));
+            mz = Math.max(-0.15, Math.min(0.15, mz));
+            my = Math.max(my, -0.15);
+        }
+        collide(start);
+        if (climbing && (hitWall || jump)) {
+            my = 0.2;
+        }
+        double drag = water ? 0.8 : 0.98;
+        double gravity = slowFalling && my <= 0 ? 0.01 : 0.08;
+        if (water) {
+            my = my * drag - (old ? 0.02 : sprint ? 0 : 0.005);
+            if (hitWall && !solidIn(x + mx, y + my + 0.6, z + mz) && !liquidAt(y + my + 0.6)) {
+                my = 0.3;
+            }
+        } else {
+            my = (my - gravity) * drag;
+        }
+        mx *= friction;
+        mz *= friction;
+        sendMove();
+    }
+
+    /** How far the water reaches above the player's feet. */
+    private double liquidAbove() {
+        double most = 0;
+        for (int by = (int) Math.floor(y); by <= Math.floor(y + 1.8); by++) {
+            for (int bx = (int) Math.floor(x - 0.299); bx <= Math.floor(x + 0.299); bx++) {
+                for (int bz = (int) Math.floor(z - 0.299); bz <= Math.floor(z + 0.299); bz++) {
+                    if ((world.traits(bx, by, bz) & BlockTraits.LIQUID) != 0) {
+                        boolean more = (world.traits(bx, by + 1, bz) & BlockTraits.LIQUID) != 0;
+                        most = Math.max(most, by + (more ? 1 : 8 / 9.0) - y);
+                    }
+                }
+            }
+        }
+        return most;
+    }
+
+    private boolean liquidAt(double at) {
+        return (world.traits((int) Math.floor(x), (int) Math.floor(at), (int) Math.floor(z)) & BlockTraits.LIQUID) != 0;
+    }
+
+    private boolean solidIn(double px, double py, double pz) {
+        double e = 1e-7;
+        for (int by = (int) Math.floor(py + e); by <= Math.floor(py + 1.8 - e); by++) {
+            for (int bx = (int) Math.floor(px - 0.3 + e); bx <= Math.floor(px + 0.3 - e); bx++) {
+                for (int bz = (int) Math.floor(pz - 0.3 + e); bz <= Math.floor(pz + 0.3 - e); bz++) {
+                    double top = world.top(bx, by, bz);
+                    if (top > 0 && py + e < by + top) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Moves along y, then x, then z, stopping at blocks; steps up to 0.6 like vanilla. */
+    private void collide(boolean wasGround) {
+        double wantX = mx, wantY = my, wantZ = mz, fromX = x, fromY = y, fromZ = z;
+        slide(wantX, wantY, wantZ);
+        boolean hitY = Math.abs(y - fromY - wantY) > 1e-9;
+        boolean landed = hitY && wantY < 0;
+        hitWall = Math.abs(x - fromX - wantX) > 1e-9 || Math.abs(z - fromZ - wantZ) > 1e-9;
+        if (hitWall && (wasGround || landed)) {
+            double plainX = x, plainY = y, plainZ = z;
+            x = fromX;
+            y = landed ? plainY : fromY;
+            z = fromZ;
+            // Jumping into a step keeps the height of the jump.
+            double base = y + Math.max(0, wantY);
+            slide(0, 0.6, 0);
+            slide(wantX, 0, wantZ);
+            double raised = y;
+            slide(0, Math.min(0, base - raised), 0);
+            if (Math.hypot(x - fromX, z - fromZ) <= Math.hypot(plainX - fromX, plainZ - fromZ) + 1e-9) {
+                x = plainX;
+                y = plainY;
+                z = plainZ;
+            } else {
+                landed |= wantY < 0;
+            }
+        }
+        ground = landed;
+        if (hitY) {
+            my = 0;
+        }
+        if (Math.abs(x - fromX - wantX) > 1e-9) {
+            mx = 0;
+        }
+        if (Math.abs(z - fromZ - wantZ) > 1e-9) {
+            mz = 0;
+        }
+    }
+
+    private void slide(double sx, double sy, double sz) {
+        y += clip(0, sy, 0);
+        x += clip(sx, 0, 0);
+        z += clip(0, 0, sz);
+    }
+
+    /** The longest part of this one-axis move that ends clear of blocks. */
+    private double clip(double sx, double sy, double sz) {
+        double want = sx + sy + sz;
+        if (want == 0 || !solidIn(x + sx, y + sy, z + sz)) {
+            return want;
+        }
+        double free = 0, blocked = 1;
+        for (int i = 0; i < 50; i++) {
+            double middle = (free + blocked) / 2;
+            if (solidIn(x + sx * middle, y + sy * middle, z + sz * middle)) {
+                blocked = middle;
+            } else {
+                free = middle;
+            }
+        }
+        double to = want * free;
+        if (sy < 0) {
+            // Vanilla lands exactly on the block.
+            double landed = Math.rint((y + to) * 16) / 16;
+            return Math.abs(landed - y - to) < 1e-6 ? landed - y : to;
+        }
+        // Rounding must not leave the player inside the block.
+        return Math.signum(want) * Math.max(0, Math.abs(to) - 1e-7);
+    }
+
     private void clientMove() {
+        if (world != null) {
+            worldMove();
+            return;
+        }
         boolean slowed = using && !noSlow;
         double f = forward, s = strafe;
         double length = Math.hypot(f, s);

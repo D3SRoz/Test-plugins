@@ -80,10 +80,11 @@ public final class Settings {
             s.blockedBrands = brands.trim().isEmpty() ? new String[0] : brands.trim().toLowerCase().split("\\s*,\\s*");
         }
         for (CheckType type : CheckType.values()) {
-            if (!flag(p, "check." + type.id + ".enabled", true)) {
+            if (!flag(p, "check." + type.id + ".enabled", flag(p, "check." + type.oldId() + ".enabled", true))) {
                 s.disabled.add(type);
             }
-            s.weights.put(type, number(p, "check." + type.id + ".weight", type.weight));
+            s.weights.put(type, number(p, "check." + type.id + ".weight",
+                    number(p, "check." + type.oldId() + ".weight", type.weight)));
         }
         return s;
     }
