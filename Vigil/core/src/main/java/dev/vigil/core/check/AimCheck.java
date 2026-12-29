@@ -1,4 +1,8 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Text;
+import dev.vigil.core.latency.EntityTracker;
+import dev.vigil.core.world.Box;
 
 /** Statistical aim checks. They only watch players who are currently fighting. */
 final class AimCheck {
@@ -60,7 +64,7 @@ final class AimCheck {
         if (a < SMALLEST_STEP) {
             gcdBuffer++;
             if (gcdBuffer > 20) {
-                data.flag(CheckType.AIM_GCD, 1, "step " + PlayerData.round(a));
+                data.flag(CheckType.AIM_GCD, 1, "step " + Text.round(a));
                 gcdBuffer = 10;
             }
         } else {
@@ -73,7 +77,7 @@ final class AimCheck {
         if (yawMiddle > 35 && yawMiddle < 320 && yawBefore < 1.5 && yawStep < 1.5 && (attackedMiddle || attacked)) {
             snapBuffer++;
             if (snapBuffer > 2) {
-                data.flag(CheckType.AIM_SNAP, 1, PlayerData.round(yawMiddle) + " degrees in one tick");
+                data.flag(CheckType.AIM_SNAP, 1, Text.round(yawMiddle) + " degrees in one tick");
             }
         } else {
             snapBuffer = Math.max(0, snapBuffer - 0.004);
@@ -92,7 +96,7 @@ final class AimCheck {
         if (off < 2e-4 && Math.abs(data.yaw) < 2000) {
             rounded++;
             if (rounded > 7) {
-                data.flag(CheckType.AIM_ROUND, 1, "turned exactly " + PlayerData.round(yawStep));
+                data.flag(CheckType.AIM_ROUND, 1, "turned exactly " + Text.round(yawStep));
                 rounded = 4;
             }
         } else {
@@ -121,7 +125,7 @@ final class AimCheck {
             if (deviation < 1.3 && Math.abs(Stats.mean(offsets, LOCK_SAMPLES)) < 25) {
                 lockBuffer++;
                 if (lockBuffer > 1) {
-                    data.flag(CheckType.AIM_LOCK, 1, "error varies by only " + PlayerData.round(deviation));
+                    data.flag(CheckType.AIM_LOCK, 1, "error varies by only " + Text.round(deviation));
                 }
             } else {
                 lockBuffer = Math.max(0, lockBuffer - 0.3);

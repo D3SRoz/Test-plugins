@@ -1,4 +1,6 @@
-package dev.vigil.core;
+package dev.vigil.core.latency;
+
+import dev.vigil.core.world.Box;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -9,7 +11,7 @@ import java.util.Map;
 /** Where this client may currently see each entity, given what has been sent and what it has confirmed. */
 public final class EntityTracker {
     /** Vanilla smooths entity movement over three ticks, unless a 26.3 server says otherwise. */
-    static final int INTERPOLATION = 3;
+    public static final int INTERPOLATION = 3;
     private static final int MAX_INTERPOLATION = 20;
     /** Clients that are idle, or hide their ticks, have certainly caught up after this long. */
     private static final long INTERPOLATION_LIMIT_MS = 2000;
@@ -34,7 +36,7 @@ public final class EntityTracker {
     }
 
     public static final class Tracked {
-        final boolean player;
+        public final boolean player;
         final boolean standable;
         final ArrayDeque<Sample> samples = new ArrayDeque<>();
 
@@ -47,11 +49,11 @@ public final class EntityTracker {
     private final Map<Integer, Tracked> entities = new HashMap<>();
     private final Transactions transactions;
 
-    EntityTracker(Transactions transactions) {
+    public EntityTracker(Transactions transactions) {
         this.transactions = transactions;
     }
 
-    void spawn(int id, String type, double x, double y, double z) {
+    public void spawn(int id, String type, double x, double y, double z) {
         String t = type.toUpperCase(Locale.ROOT);
         boolean standable = t.contains("BOAT") || t.contains("RAFT") || t.contains("SHULKER") || t.contains("GHAST")
                 || t.contains("MINECART") || t.contains("CUBE") || t.contains("SLIME");
@@ -60,7 +62,7 @@ public final class EntityTracker {
         entities.put(id, e);
     }
 
-    void moveBy(int id, double dx, double dy, double dz, int ticks) {
+    public void moveBy(int id, double dx, double dy, double dz, int ticks) {
         Tracked e = entities.get(id);
         if (e != null) {
             Sample last = e.samples.getLast();
@@ -68,27 +70,27 @@ public final class EntityTracker {
         }
     }
 
-    void moveTo(int id, double x, double y, double z, int ticks) {
+    public void moveTo(int id, double x, double y, double z, int ticks) {
         Tracked e = entities.get(id);
         if (e != null) {
             e.samples.add(new Sample(x, y, z, transactions.sent, ticks));
         }
     }
 
-    void remove(int id) {
+    public void remove(int id) {
         entities.remove(id);
     }
 
-    void clear() {
+    public void clear() {
         entities.clear();
     }
 
-    Tracked get(int id) {
+    public Tracked get(int id) {
         return entities.get(id);
     }
 
     /** Drops positions the client can no longer be showing. Runs whenever pings are answered. */
-    void prune(long now, int clientTick) {
+    public void prune(long now, int clientTick) {
         for (Tracked e : entities.values()) {
             for (Sample s : e.samples) {
                 if (s.confirmedIndex < 0 && transactions.confirmed > s.sentIndex) {
@@ -117,7 +119,7 @@ public final class EntityTracker {
     }
 
     /** Smallest box containing every place the entity's hitbox may be on the client's screen. */
-    static Box possibleBox(Tracked e, double scale) {
+    public static Box possibleBox(Tracked e, double scale) {
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
         double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
         for (Sample s : e.samples) {
@@ -132,7 +134,7 @@ public final class EntityTracker {
         return new Box(minX - half, minY, minZ - half, maxX + half, maxY + 1.8 * scale, maxZ + half);
     }
 
-    boolean standableNear(double x, double y, double z) {
+    public boolean standableNear(double x, double y, double z) {
         for (Tracked e : entities.values()) {
             if (e.standable && possibleBox(e, 1).distance(x, y, z) < 4) {
                 return true;
@@ -142,7 +144,7 @@ public final class EntityTracker {
     }
 
     /** Entities close enough to shove the player. */
-    int touching(double x, double y, double z) {
+    public int touching(double x, double y, double z) {
         int count = 0;
         for (Tracked e : entities.values()) {
             if (possibleBox(e, 1).distance(x, y + 0.9, z) < 1.2) {

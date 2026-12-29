@@ -1,4 +1,7 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Text;
+import dev.vigil.core.world.Environment;
 
 import java.util.ArrayDeque;
 
@@ -83,7 +86,7 @@ final class ClickCheck {
             // One click every tick or two; a hand at this speed always spills into neighbouring ticks.
             if (mean < 3.2 && deviation < 0.25 && data.tick - data.lastAttackTick < 200) {
                 data.flag(CheckType.CLICKER_STEADY, 1,
-                        Math.round(20 / Math.max(mean, 0.5)) + " cps, deviation " + PlayerData.round(deviation));
+                        Math.round(20 / Math.max(mean, 0.5)) + " cps, deviation " + Text.round(deviation));
             }
         }
     }

@@ -1,4 +1,12 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
+
+import dev.vigil.core.Engine;
+import dev.vigil.core.Platform;
+import dev.vigil.core.Protocol;
+import dev.vigil.core.Settings;
+import dev.vigil.core.log.FlagLog;
+import dev.vigil.core.world.BlockTraits;
+import dev.vigil.core.world.Environment;
 
 import java.util.ArrayDeque;
 import java.util.EnumMap;
@@ -10,12 +18,12 @@ import java.util.UUID;
  * A small vanilla-physics client, a server and the lagging network between them. Tests switch cheats on
  * through the public fields.
  */
-final class SimulatedClient implements Platform {
+public final class SimulatedClient implements Platform {
     static final int GROUND = 64;
     static final int TARGET = 77;
     static final int SELF = 5;
 
-    final Engine engine = new Engine(this, new Settings());
+    final Engine engine = new Engine(this, new Settings(), FlagLog.inMemory());
     final PlayerData data;
     final Random random;
     final int protocol;
@@ -65,7 +73,7 @@ final class SimulatedClient implements Platform {
     boolean dolphin, slowFalling;
     private boolean hitWall;
 
-    SimulatedClient(int protocol, long seed) {
+    public SimulatedClient(int protocol, long seed) {
         this(protocol, seed, false);
     }
 
@@ -77,7 +85,7 @@ final class SimulatedClient implements Platform {
         engine.settings().cancelHits = false;
         engine.settings().decayPerMinute = 0;
         data = engine.player(new UUID(1, seed), "Tester", protocol);
-        if (protocol >= 777) {
+        if (protocol >= Protocol.V26_3) {
             data.expectPositionInConfirm();
         }
         data.entities.spawn(TARGET, "PLAYER", tx, ty, tz);
@@ -85,6 +93,11 @@ final class SimulatedClient implements Platform {
         for (int i = 0; i < 80; i++) {
             tick();
         }
+    }
+
+    /** For tests outside this package, where flagging is off limits. */
+    public static void flag(PlayerData data, CheckType type, String detail) {
+        data.flag(type, 1, detail);
     }
 
     // ---- Network -----------------------------------------------------------------------------------------
@@ -134,7 +147,7 @@ final class SimulatedClient implements Platform {
             sentX = px;
             sentY = py;
             sentZ = pz;
-            if (protocol >= 777) {
+            if (protocol >= Protocol.V26_3) {
                 reply(t -> data.onTeleportConfirm(px, py, pz, pyaw, ppitch));
             } else {
                 reply(t -> data.onMove(true, true, false, px, py, pz, pyaw, ppitch, t));
@@ -203,7 +216,7 @@ final class SimulatedClient implements Platform {
     }
 
     void attack() {
-        boolean old = protocol <= 47;
+        boolean old = protocol <= Protocol.V1_8;
         if (old && !silentSwing) {
             reply(t -> data.onSwing(t));
         }
@@ -235,7 +248,7 @@ final class SimulatedClient implements Platform {
 
     /** Vanilla movement with collisions, water, ice and ladders. */
     private void worldMove() {
-        boolean old = protocol < 393;
+        boolean old = protocol < Protocol.V1_13;
         double f = forward, s = strafe, length = Math.hypot(f, s);
         if (length > 1) {
             f /= length;
@@ -460,7 +473,7 @@ final class SimulatedClient implements Platform {
     }
 
     private void sendMove() {
-        double threshold = protocol < 758 ? 0.0009 : 4e-8;
+        double threshold = protocol < Protocol.V1_18_2 ? 0.0009 : 4e-8;
         double ddx = x - sentX, ddy = y - sentY, ddz = z - sentZ;
         boolean pos = ddx * ddx + ddy * ddy + ddz * ddz > threshold || ++idle >= 20;
         boolean rot = yaw != sentYaw || pitch != sentPitch;
@@ -475,14 +488,14 @@ final class SimulatedClient implements Platform {
         }
         sentYaw = yaw;
         sentPitch = pitch;
-        if (pos || rot || protocol <= 47) {
+        if (pos || rot || protocol <= Protocol.V1_8) {
             reply(t -> data.onMove(pos, rot, g, px, py, pz, pyaw, ppitch, t));
         }
         endTick();
     }
 
     void endTick() {
-        if (protocol >= 768 && !noTickEnd) {
+        if (protocol >= Protocol.V1_21_2 && !noTickEnd) {
             reply(data::onTickEnd);
         }
     }

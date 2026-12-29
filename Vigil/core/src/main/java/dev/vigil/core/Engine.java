@@ -1,5 +1,11 @@
 package dev.vigil.core;
 
+import dev.vigil.core.check.PlayerData;
+import dev.vigil.core.log.FlagLog;
+import dev.vigil.core.log.LogMenu;
+import dev.vigil.core.log.LogText;
+import dev.vigil.core.world.Environment;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,16 +14,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Owns the players and the settings. */
 public final class Engine {
-    final Platform platform;
-    final FlagLog log;
+    public final Platform platform;
+    public final FlagLog log;
     private volatile Settings settings;
     private final Map<UUID, PlayerData> players = new ConcurrentHashMap<>();
     /** Size attribute of each online player, by entity id, for hitboxes. */
     private final Map<Integer, Double> scales = new ConcurrentHashMap<>();
-
-    Engine(Platform platform, Settings settings) {
-        this(platform, settings, FlagLog.inMemory());
-    }
 
     public Engine(Platform platform, Settings settings, FlagLog log) {
         this.platform = platform;
@@ -65,7 +67,8 @@ public final class Engine {
         }
     }
 
-    double scaleOf(int entityId) {
+    /** 1 unless a plugin or attribute has resized the player. */
+    public double scaleOf(int entityId) {
         Double scale = scales.get(entityId);
         return scale == null ? 1 : scale;
     }
@@ -79,37 +82,14 @@ public final class Engine {
     /** Every check a player has ever failed, for /logs. The player may be offline. */
     public List<String> logs(String name) {
         UUID uuid = whoIs(name);
-        name = nameOf(uuid, name);
-        List<FlagLog.Entry> entries = log.of(uuid);
-        List<String> lines = new ArrayList<>();
-        if (entries.isEmpty()) {
-            lines.add("&f" + name + " &7has not failed any checks");
-        } else {
-            long total = 0;
-            for (FlagLog.Entry entry : entries) {
-                total += entry.count;
-            }
-            lines.add("&f" + name + " &7failed &f" + entries.size() + (entries.size() == 1 ? " check" : " checks")
-                    + "&7, &f" + total + (total == 1 ? " flag" : " flags") + " &7in total");
-            long now = System.currentTimeMillis();
-            for (FlagLog.Entry entry : entries) {
-                lines.add("&c" + entry.type.id + " &fx" + entry.count + " &8- &7" + entry.type.description
-                        + " &8(&7" + ago(now - entry.last) + ": " + entry.detail + "&8)");
-            }
-        }
-        lines.replaceAll(this::color);
-        return lines;
+        return LogText.of(log, uuid, nameOf(uuid, name), System.currentTimeMillis());
     }
 
     /** The /logs menu, or null if the player never failed a check. */
     public LogMenu logMenu(String name) {
         UUID uuid = whoIs(name);
-        List<FlagLog.Entry> entries = log.of(uuid);
-        if (entries.isEmpty()) {
-            return null;
-        }
-        PlayerData data = players.get(uuid);
-        return new LogMenu(uuid, nameOf(uuid, name), data == null ? new ArrayList<>() : data.status(), entries, settings,
+        PlayerData data = uuid == null ? null : players.get(uuid);
+        return LogMenu.of(log, uuid, nameOf(uuid, name), data == null ? new ArrayList<>() : data.status(), settings,
                 System.currentTimeMillis());
     }
 
@@ -127,16 +107,5 @@ public final class Engine {
         PlayerData data = uuid == null ? null : players.get(uuid);
         String name = data == null ? log.name(uuid) : data.name;
         return name == null ? fallback : name;
-    }
-
-    static String ago(long ms) {
-        long seconds = Math.max(0, ms) / 1000;
-        long minutes = seconds / 60;
-        return seconds < 5 ? "just now" : minutes < 1 ? seconds + "s ago" : minutes < 60 ? minutes + "m ago"
-                : minutes < 48 * 60 ? minutes / 60 + "h ago" : minutes / (24 * 60) + "d ago";
-    }
-
-    public String color(String text) {
-        return text.replace('&', '\u00a7');
     }
 }

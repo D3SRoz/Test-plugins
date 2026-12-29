@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.world;
 
 /** Axis-aligned box with the two geometry questions the checks ask. */
 public final class Box {

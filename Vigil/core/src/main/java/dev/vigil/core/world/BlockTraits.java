@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.world;
 
 import java.util.Locale;
 

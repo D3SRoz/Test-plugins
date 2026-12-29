@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.world;
 
 /**
  * What the server knows about a player and the blocks around them at one tick. Filled in on the server
@@ -6,7 +6,7 @@ package dev.vigil.core;
  */
 public final class Environment {
     // World, from scan(), and where it was scanned.
-    double scanX, scanY, scanZ;
+    public double scanX, scanY, scanZ;
     public boolean noSolid;
     public boolean liquid;
     public boolean climb;
@@ -20,7 +20,7 @@ public final class Environment {
     private int gridX, gridY, gridZ, sizeX, sizeY, sizeZ;
     private int[] grid = new int[0];
     /** This and earlier scans. Set on the merged snapshot the checks use. */
-    Terrain terrain;
+    public Terrain terrain;
 
     // Player state, from the platform.
     public int entityId = -1;
@@ -42,7 +42,7 @@ public final class Environment {
     public double jumpPower = 0.42;
     /** Depth strider: 0 for none, 1 for level 3. */
     public double waterEfficiency;
-    double waterEfficiencyMin;
+    public double waterEfficiencyMin;
     /** Has dolphin's grace. */
     public boolean dolphin;
     public double stepHeight = 0.6;
@@ -108,7 +108,7 @@ public final class Environment {
      * Whether the scan still covers a player at this position. A burst of delayed packets can carry them far
      * from where the server last looked, and stale block data must not convict anyone.
      */
-    boolean covers(double x, double y, double z) {
+    public boolean covers(double x, double y, double z) {
         return Math.abs(x - scanX) <= 0.65 && Math.abs(z - scanZ) <= 0.65 && y - scanY <= 0.55 && scanY - y <= 0.9;
     }
 

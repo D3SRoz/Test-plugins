@@ -1,4 +1,4 @@
-package dev.vigil.core;
+package dev.vigil.core.check;
 
 final class Stats {
     private Stats() {

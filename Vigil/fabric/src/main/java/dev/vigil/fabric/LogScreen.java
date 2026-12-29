@@ -1,7 +1,7 @@
 package dev.vigil.fabric;
 
 import dev.vigil.core.Engine;
-import dev.vigil.core.LogMenu;
+import dev.vigil.core.log.LogMenu;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;

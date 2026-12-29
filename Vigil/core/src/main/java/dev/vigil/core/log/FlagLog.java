@@ -1,4 +1,6 @@
-package dev.vigil.core;
+package dev.vigil.core.log;
+
+import dev.vigil.core.check.CheckType;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -92,7 +94,7 @@ public final class FlagLog {
         this.errors = errors;
     }
 
-    static FlagLog inMemory() {
+    public static FlagLog inMemory() {
         return new FlagLog(null, message -> { });
     }
 
@@ -132,7 +134,7 @@ public final class FlagLog {
     }
 
     /** Called from network threads. */
-    synchronized void record(UUID uuid, String name, CheckType type, String detail, int ping, long now) {
+    public synchronized void record(UUID uuid, String name, CheckType type, String detail, int ping, long now) {
         History history = players.computeIfAbsent(uuid, id -> new History());
         history.name = name;
         Entry entry = history.entries.computeIfAbsent(type, t -> new Entry(t, 0, 0, ""));
@@ -154,7 +156,7 @@ public final class FlagLog {
     }
 
     /** The player who last used this name, or null if nobody by that name was ever flagged. */
-    synchronized UUID find(String name) {
+    public synchronized UUID find(String name) {
         UUID found = null;
         long latest = -1;
         for (Map.Entry<UUID, History> player : players.entrySet()) {
@@ -167,7 +169,7 @@ public final class FlagLog {
         return found;
     }
 
-    synchronized String name(UUID uuid) {
+    public synchronized String name(UUID uuid) {
         History history = players.get(uuid);
         return history == null ? null : history.name;
     }
