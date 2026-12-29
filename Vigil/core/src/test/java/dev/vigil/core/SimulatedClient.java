@@ -43,6 +43,16 @@ final class SimulatedClient implements Platform {
     // Cheats.
     double kbHorizontal = 1, kbVertical = 1, speedBoost = 1, hoverDy = Double.NaN;
     boolean spoofGround, noSlow, silentSwing, freezePackets;
+    /** Leaves out the end-of-tick packet, or the server is too old to pass it on. */
+    boolean noTickEnd;
+    /** Drops every ping answer from this id on. 0 answers everything, 1 nothing. */
+    int muteFrom;
+    private boolean muted;
+    /** Movement comes from {@link #packet} instead of the simulated physics. */
+    boolean manual;
+    /** Nothing gets through in either direction before this time. */
+    long outageUntil;
+    double[] lastSetback;
     // Target as the client sees it, interpolated over three ticks like vanilla.
     double tx = 0.5, ty = GROUND, tz = 3, goalX = tx, goalZ = tz;
     int lerp;
@@ -51,12 +61,20 @@ final class SimulatedClient implements Platform {
     boolean floor = true;
 
     SimulatedClient(int protocol, long seed) {
+        this(protocol, seed, false);
+    }
+
+    SimulatedClient(int protocol, long seed, boolean noTickEnd) {
+        this.noTickEnd = noTickEnd;
         this.protocol = protocol;
         random = new Random(seed);
         engine.settings().setbacks = false;
         engine.settings().cancelHits = false;
         engine.settings().decayPerMinute = 0;
         data = engine.player(new UUID(1, seed), "Tester", protocol);
+        if (protocol >= 777) {
+            data.expectPositionInConfirm();
+        }
         data.entities.spawn(TARGET, "PLAYER", tx, ty, tz);
         serverTick();
         for (int i = 0; i < 80; i++) {
@@ -72,18 +90,23 @@ final class SimulatedClient implements Platform {
     }
 
     private void send(Runnable r) {
-        lastToClient = Math.max(lastToClient, now + delay());
+        lastToClient = Math.max(Math.max(lastToClient, outageUntil), now + delay());
         toClient.add(new Object[]{lastToClient, r});
     }
 
     private void reply(java.util.function.LongConsumer r) {
-        lastToServer = Math.max(lastToServer, now + delay());
+        lastToServer = Math.max(Math.max(lastToServer, outageUntil), now + delay());
         toServer.add(new Object[]{lastToServer, r});
     }
 
-    private void ping(int id) {
+    void ping(int id) {
         data.onPingSent(id, now);
-        send(() -> reply(t -> data.onPingAnswer(id, t)));
+        send(() -> {
+            muted |= muteFrom == 1 || muteFrom == id;
+            if (!muted) {
+                reply(t -> data.onPingAnswer(id, t));
+            }
+        });
     }
 
     void knockback(double vx, double vy, double vz) {
@@ -97,8 +120,34 @@ final class SimulatedClient implements Platform {
         ping(ids[1]);
     }
 
+    /** The client is told to stay where it is, stops, and repeats its position at once. */
+    void confirmTeleport() {
+        send(() -> {
+            mx = my = mz = 0;
+            double px = x, py = y, pz = z;
+            float pyaw = yaw, ppitch = pitch;
+            sentX = px;
+            sentY = py;
+            sentZ = pz;
+            if (protocol >= 777) {
+                reply(t -> data.onTeleportConfirm(px, py, pz, pyaw, ppitch));
+            } else {
+                reply(t -> data.onMove(true, true, false, px, py, pz, pyaw, ppitch, t));
+            }
+        });
+    }
+
+    /** As {@link #confirmTeleport}, but to another place. */
+    void teleportBy(double dx, double dyaw) {
+        send(() -> {
+            x += dx;
+            yaw += (float) dyaw;
+        });
+        confirmTeleport();
+    }
+
     void moveTarget(double nx, double nz) {
-        data.entities.moveBy(TARGET, nx - sx, 0, nz - sz);
+        data.entityMoved(TARGET, nx - sx, 0, nz - sz);
         sx = nx;
         sz = nz;
         send(() -> {
@@ -122,7 +171,9 @@ final class SimulatedClient implements Platform {
 
     /** 50 ms of server, network and client. Actions queued by the caller before this belong to this tick. */
     void tick() {
-        clientMove();
+        if (!manual) {
+            clientMove();
+        }
         serverTick();
         for (int i = 0; i < 50; i++) {
             now++;
@@ -233,9 +284,19 @@ final class SimulatedClient implements Platform {
         if (pos || rot || protocol <= 47) {
             reply(t -> data.onMove(pos, rot, g, px, py, pz, pyaw, ppitch, t));
         }
-        if (protocol >= 768) {
+        endTick();
+    }
+
+    void endTick() {
+        if (protocol >= 768 && !noTickEnd) {
             reply(data::onTickEnd);
         }
+    }
+
+    /** One movement packet of the caller's choosing, relative to the last. Pair with {@link #manual}. */
+    void packet(double dx, double dy, double dz, boolean onGround) {
+        double px = x += dx, py = y += dy, pz = z += dz;
+        reply(t -> data.onMove(true, false, onGround, px, py, pz, 0, 0, t));
     }
 
     /** Sends a movement packet that is not part of the normal tick. */
@@ -272,6 +333,7 @@ final class SimulatedClient implements Platform {
 
     @Override
     public void setback(UUID player, double sx, double sy, double sz) {
+        lastSetback = new double[]{sx, sy, sz};
     }
 
     @Override

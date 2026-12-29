@@ -22,7 +22,7 @@ processResources {
 }
 
 jar {
-    archiveBaseName = "Vigil-Fabric-${minecraft_version}"
+    archiveBaseName = "Vigil-Fabric-26.2-26.3"
     from project(':core').sourceSets.main.output
     from project(':packets').sourceSets.main.output
 }

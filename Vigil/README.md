@@ -1,10 +1,10 @@
 # Vigil
 
-Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.2), and one for Fabric 26.2 dedicated servers.
+Packet-level PvP anticheat. One jar for Spigot, Paper and Folia (1.8.8 to 26.3), and one for Fabric 26.2 and 26.3 dedicated servers.
 
 ## Install
 
-1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
+1. Put [PacketEvents](https://modrinth.com/plugin/packetevents) 2.13 or newer (2.14 or newer on 26.3) in `plugins/` (or `mods/`, with Fabric API). 2.15.1 is what Vigil is written for.
 2. Add the Vigil jar and start the server.
 3. Watch the alerts for a few days, then set `punish.enabled=true` in `vigil.properties`.
 
@@ -18,21 +18,26 @@ Do not run Vigil next to another anticheat with setbacks on: they will fight ove
 | --- | --- |
 | `/vigil alerts` | Turn your own alerts on or off |
 | `/vigil info <player>` | Brand, ping, score and violations |
+| `/logs <player>` | Every check a player has ever failed: how often, when last and why. Works for offline players |
 | `/vigil checks` | List every check |
 | `/vigil reload` | Reload `vigil.properties` |
+
+If another plugin already owns `/logs`, use `/vigil logs <player>`. Flags are kept in `plugins/Vigil/flags.tsv` (`config/vigil-flags.tsv` on Fabric) and saved every 30 seconds; delete the file while the server is stopped to clear them.
 
 `vigil.admin` and `vigil.alerts` default to operators. `vigil.bypass` defaults to nobody. On Fabric, moderators (level 2) get commands and alerts.
 
 ## How it decides
 
 - Pings are placed around knockback, teleports and entity movement, so a check knows what the player had seen when they acted.
+- A client that plays on for seconds without answering pings is flagged and loses its hits, and the pings are treated as answered.
+- Setbacks only go to positions the server itself accepted.
 - Every violation adds to one score, weighted by how strong that evidence is. The score decays over time.
 - A punishment needs the score **and** two different checks. One faulty check cannot punish anyone.
 
 ## Known limits
 
 - Movement checks set an upper bound; they do not simulate every collision. Small gains next to walls, and movement in water, webs, vehicles or with an elytra, are not judged.
-- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them.
+- 1.9 to 1.21.1 clients send nothing while idle, so blink and multi-target checks do not run for them. The same goes for newer clients whose end-of-tick packet does not reach the server.
 - X-ray, ESP and other display-only cheats send no unusual packets. Use Paper's built-in anti-xray.
 - Client brands are trivially faked. Treat them as a hint.
 

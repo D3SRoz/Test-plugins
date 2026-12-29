@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 /** Plain main-method tests, so they run with nothing but a JDK: legit play must be silent, cheats must not. */
 public final class DetectionTest {
-    private static final int[] PROTOCOLS = {47, 340, 763, 776};
+    private static final int[] PROTOCOLS = {47, 340, 763, 776, 777};
     private static int passed, failed;
 
     public static void main(String[] args) {
@@ -39,11 +39,16 @@ public final class DetectionTest {
                     }
                 });
             }
+            honestEdgeCases(protocol);
             cheats(protocol);
+            disablers(protocol);
         }
+        confirmedTeleports();
+        steppedPaths();
         geometry();
         punishment();
         settings();
+        flagLog();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -107,6 +112,172 @@ public final class DetectionTest {
             }
             c.tick();
         }
+    }
+
+    /** Situations that once flagged, or could easily come to flag, players who did nothing wrong. */
+    private static void honestEdgeCases(int protocol) {
+        for (int seed = 1; seed <= 6; seed++) {
+            if (protocol >= 768) {
+                // An older server never sees the end-of-tick packet.
+                SimulatedClient c = new SimulatedClient(protocol, seed, true);
+                roam(c, 1500);
+                fight(c, 2000, false);
+                check("legit without tick ends seed=" + seed + " -> " + c.violations(), c.violations().isEmpty());
+            }
+            legit("8 second outage while walking", protocol, seed, c -> {
+                roam(c, 200);
+                c.outageUntil = c.now + 8000;
+                roam(c, 400);
+            });
+            legit("knockback and teleport on a bad connection", protocol, seed, c -> {
+                c.latency = 400;
+                c.jitter = 80;
+                c.spike = 900;
+                for (int i = 0; i < 10; i++) {
+                    c.knockback(0.4, 0.3608, 0);
+                    run(c, 40);
+                    teleport(c);
+                    run(c, 40);
+                }
+            });
+        }
+        legit("menu closed before the client saw it open", protocol, 7, c -> {
+            stand(c, 2);
+            c.ping(c.data.containerOpened());
+            c.data.onServerCloseWindow();
+            run(c, 20);
+            attackEvery(c, 11, 5);
+        });
+        SimulatedClient c = new SimulatedClient(protocol, 7);
+        c.ping(c.data.containerOpened());
+        c.data.onServerCloseWindow();
+        c.ping(c.data.containerOpened());
+        run(c, 20);
+        check("menu reopened at once still counts as open protocol=" + protocol, c.data.containersOpen == 1);
+    }
+
+    /** Tricks that once switched checks off. */
+    private static void disablers(int protocol) {
+        cheat("fly with abilities packets", protocol, CheckType.SPEED, c -> {
+            c.manual = true;
+            for (int i = 0; i < 200; i++) {
+                if (i % 4 == 0) {
+                    c.later(t -> c.data.onAbilities(false));
+                }
+                flyTick(c, 0.8);
+            }
+        });
+        cheat("fly, knockback half confirmed", protocol, CheckType.FLY, c -> {
+            c.forward = 0;
+            run(c, 40);
+            int[] ids = c.data.beginVelocity(0.4, 0.3608, 0, false);
+            c.muteFrom = ids[1];
+            c.ping(ids[0]);
+            c.ping(ids[1]);
+            run(c, 10);
+            c.manual = true;
+            // Shorter than the overdue limit, so this is the half-confirmed limit at work.
+            for (int i = 0; i < 80; i++) {
+                flyTick(c, 0);
+            }
+        });
+        cheat("fly, teleport half confirmed", protocol, CheckType.SPEED, c -> {
+            c.forward = 0;
+            run(c, 40);
+            int[] ids = c.data.beginTeleport();
+            c.muteFrom = ids[1];
+            c.ping(ids[0]);
+            c.ping(ids[1]);
+            run(c, 10);
+            c.manual = true;
+            for (int i = 0; i < 80; i++) {
+                flyTick(c, 0.8);
+            }
+        });
+        for (CheckType expected : new CheckType[]{CheckType.PING_WITHHELD, CheckType.VELOCITY_VERTICAL}) {
+            if (expected == CheckType.VELOCITY_VERTICAL && protocol > 47 && protocol < 768) {
+                // Standing still, these clients tick once a second: too few ticks to measure a push.
+                continue;
+            }
+            cheat("no knockback, no ping answers", protocol, expected, c -> {
+                c.muteFrom = 1;
+                c.kbHorizontal = c.kbVertical = 0;
+                knock(c);
+                run(c, 200);
+            });
+        }
+        if (protocol >= 768) {
+            for (boolean never : new boolean[]{true, false}) {
+                String how = never ? "never sent" : "stopped";
+                SimulatedClient fly = new SimulatedClient(protocol, 7, never);
+                fly.noTickEnd = true;
+                fly.manual = true;
+                for (int i = 0; i < 100; i++) {
+                    flyTick(fly, 0.8);
+                }
+                run(fly, 10);
+                check("cheat fly, tick end " + how + " got " + fly.violations(), fly.data.level(CheckType.SPEED) > 0);
+                SimulatedClient hit = new SimulatedClient(protocol, 7, never);
+                hit.noTickEnd = true;
+                reach(hit, 4.5);
+                run(hit, 40);
+                check("cheat reach, tick end " + how + " got " + hit.violations(), hit.data.level(CheckType.REACH) > 0);
+            }
+            SimulatedClient silent = new SimulatedClient(protocol, 7, true);
+            stand(silent, 4.5);
+            silent.manual = true;
+            attackEvery(silent, 40, 4);
+            check("cheat reach without any movement packets got " + silent.violations(), silent.data.level(CheckType.REACH) > 0);
+            SimulatedClient mute = new SimulatedClient(protocol, 7, true);
+            mute.manual = true;
+            mute.muteFrom = 1;
+            attackEvery(mute, 40, 10);
+            check("cheat sending nothing but attacks got " + mute.violations(), mute.data.level(CheckType.PING_WITHHELD) > 0);
+            for (CheckType expected : new CheckType[]{CheckType.TIMER, CheckType.BAD_PACKETS}) {
+                cheat("four moves per tick", protocol, expected, c -> {
+                    c.manual = true;
+                    for (int i = 0; i < 100; i++) {
+                        for (int k = 0; k < 4; k++) {
+                            c.packet(0, 0, 0.27, true);
+                        }
+                        c.endTick();
+                        c.tick();
+                    }
+                });
+            }
+        }
+        setbackTarget(protocol);
+    }
+
+    /** The server never accepted the far position, so a setback must not go there. */
+    private static void setbackTarget(int protocol) {
+        SimulatedClient c = new SimulatedClient(protocol, 7);
+        c.engine.settings().setbacks = true;
+        c.forward = 0;
+        run(c, 60);
+        c.manual = true;
+        double z = c.z;
+        c.packet(0, 0, 40, true);
+        c.endTick();
+        c.packet(0, 1, 0, true);
+        c.endTick();
+        run(c, 5);
+        check("setback goes to a real position protocol=" + protocol,
+                c.lastSetback != null && Math.abs(c.lastSetback[2] - z) < 1);
+    }
+
+    private static void flyTick(SimulatedClient c, double forward) {
+        c.packet(0, 0.3, forward, false);
+        c.endTick();
+        c.tick();
+    }
+
+    /** The server moves the player on the spot; the client answers with its position. */
+    private static void teleport(SimulatedClient c) {
+        int[] ids = c.data.beginTeleport();
+        c.ping(ids[0]);
+        c.confirmTeleport();
+        c.ping(ids[1]);
     }
 
     private static void cheats(int protocol) {
@@ -290,6 +461,44 @@ public final class DetectionTest {
 
     // ---- Unit checks -------------------------------------------------------------------------------------
 
+    /** 26.3: the confirmation carries the position, and nothing else excuses the jump. */
+    private static void confirmedTeleports() {
+        legit("far teleports", 777, 7, c -> {
+            for (int i = 0; i < 10; i++) {
+                run(c, 40);
+                int[] ids = c.data.beginTeleport();
+                c.ping(ids[0]);
+                c.teleportBy(100, 70);
+                c.ping(ids[1]);
+            }
+        });
+        SimulatedClient c = new SimulatedClient(777, 7);
+        double x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("unasked confirmation is ignored", c.data.x == x);
+        c.ping(c.data.beginTeleport()[0]);
+        c.forward = 0;
+        run(c, 10);
+        x = c.data.x;
+        c.data.onTeleportConfirm(x + 50, c.data.y, c.data.z, 0, 0);
+        check("due confirmation moves the player", c.data.x == x + 50);
+    }
+
+    /** 26.3: one packet can hold a path out and back, and the target may be hit anywhere on it. */
+    private static void steppedPaths() {
+        SimulatedClient c = new SimulatedClient(777, 7);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, 2, 0, 5);
+        c.data.entityMoved(SimulatedClient.TARGET, 0, -2, 0, 10);
+        run(c, 7);
+        check("path in between still counts", top(c) > SimulatedClient.GROUND + 3.7);
+        run(c, 20);
+        check("finished path is forgotten", top(c) < SimulatedClient.GROUND + 1.9);
+    }
+
+    private static double top(SimulatedClient c) {
+        return EntityTracker.possibleBox(c.data.entities.get(SimulatedClient.TARGET), 1).maxY;
+    }
+
     private static void geometry() {
         Box box = Box.block(0, 0, 3);
         check("ray distance", Math.abs(box.rayDistance(0.5, 0.5, 0, 0, 0) - 3) < 1e-9);
@@ -298,6 +507,9 @@ public final class DetectionTest {
         check("point distance", Math.abs(box.distance(0.5, 0.5, 0) - 3) < 1e-9);
         check("traits", BlockTraits.of("cave_air") == BlockTraits.AIR && BlockTraits.of("STATIONARY_WATER") == BlockTraits.LIQUID
                 && (BlockTraits.of("oak_trapdoor") & BlockTraits.CLIMB) != 0 && BlockTraits.of("STONE") == BlockTraits.OTHER);
+        check("26.3 blocks", (BlockTraits.of("shelf_mushroom") & BlockTraits.BOUNCY) != 0
+                && (BlockTraits.of("straw_bed") & BlockTraits.BOUNCY) != 0
+                && BlockTraits.of("poplar_shelf") == BlockTraits.OTHER && BlockTraits.of("red_shrub") == BlockTraits.OTHER);
     }
 
     private static void punishment() {
@@ -327,6 +539,43 @@ public final class DetectionTest {
         Settings s = Settings.parse(p);
         check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
                 && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
+    }
+
+    private static void flagLog() {
+        try {
+            java.nio.file.Path file = java.nio.file.Files.createTempDirectory("vigil").resolve("flags.tsv");
+            java.util.List<String> errors = new java.util.ArrayList<>();
+            java.util.UUID uuid = new java.util.UUID(1, 1);
+            FlagLog log = FlagLog.open(file, errors::add);
+            Engine engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            engine.player(uuid, "Tester", 47).flag(CheckType.FLY, 1, "old");
+            for (int i = 0; i < 3; i++) {
+                engine.find(uuid).flag(CheckType.REACH, 1, "3.4\tblocks");
+            }
+            engine.settings().disable(CheckType.STEP);
+            engine.find(uuid).flag(CheckType.STEP, 1, "disabled");
+            engine.remove(uuid);
+            check("logs outlive a relog", engine.logs("tester").size() == 3);
+            log.close();
+            java.nio.file.Files.write(file, "broken line\n".getBytes(), java.nio.file.StandardOpenOption.APPEND);
+
+            log = FlagLog.open(file, errors::add);
+            engine = new Engine(new SimulatedClient(47, 97), new Settings(), log);
+            java.util.List<String> lines = engine.logs("TESTER");
+            String all = String.join("\n", lines).replaceAll("\u00a7.", "");
+            check("logs outlive a restart -> " + all, lines.size() == 3
+                    && all.startsWith("Tester failed 2 checks, 4 flags in total")
+                    && all.contains("reach x3 - ") && all.contains("just now: 3.4 blocks") && all.contains("fly x1 - "));
+            check("unknown player has no logs", engine.logs("Nobody").size() == 1);
+            engine.player(new java.util.UUID(1, 2), "Tester", 47);
+            check("a new owner of the name is not blamed", engine.logs("Tester").size() == 1);
+            log.close();
+            check("no log errors " + errors, errors.isEmpty());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        check("ages", Engine.ago(-5).equals("just now") && Engine.ago(59 * 60000L).equals("59m ago")
+                && Engine.ago(47 * 3600000L).equals("47h ago") && Engine.ago(72 * 3600000L).equals("3d ago"));
     }
 
     // ---- Harness -----------------------------------------------------------------------------------------

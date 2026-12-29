@@ -24,6 +24,8 @@ jobs:
           name: Vigil-Spigot-Paper-Folia
           path: Vigil/bukkit/build/libs/*.jar
       - run: bash ./gradlew build
+      # The one Fabric jar serves both versions, so the code has to compile against the older one too.
+      - run: bash ./gradlew :fabric:compileJava -Pminecraft_version=26.2 -Pfabric_api_version=0.161.0+26.2
       - uses: actions/upload-artifact@v4
         with:
           name: Vigil-Fabric

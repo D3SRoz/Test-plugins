@@ -8,6 +8,7 @@ final class VelocityCheck {
         /** The client may have it (first ping answered) and must have it (second ping answered). */
         boolean started, certain;
         int ticksCertain;
+        int ticksStarted;
         int attacks;
         double bestVertical = -10, bestHorizontal = -10;
         boolean verticalValid = true, horizontalValid = true;
@@ -17,6 +18,11 @@ final class VelocityCheck {
             this.vy = vy;
             this.vz = vz;
             this.additive = additive;
+        }
+
+        /** The two pings leave together, so a long gap between their answers is not lag and earns no leeway. */
+        boolean excuses() {
+            return certain || ticksStarted <= PlayerData.MAX_UNCERTAIN_TICKS;
         }
     }
 
@@ -43,13 +49,20 @@ final class VelocityCheck {
     }
 
     boolean possible() {
-        return !pushes.isEmpty();
+        for (Push p : pushes) {
+            if (p.excuses()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     double horizontalAllowance() {
         double most = 0;
         for (Push p : pushes) {
-            most += Math.hypot(p.vx, p.vz);
+            if (p.excuses()) {
+                most += Math.hypot(p.vx, p.vz);
+            }
         }
         return most;
     }
@@ -84,6 +97,7 @@ final class VelocityCheck {
         java.util.Iterator<Push> it = pushes.iterator();
         while (it.hasNext()) {
             Push p = it.next();
+            p.ticksStarted++;
             if (p.certain && ++p.ticksCertain >= 3) {
                 it.remove();
                 if (data.active()) {

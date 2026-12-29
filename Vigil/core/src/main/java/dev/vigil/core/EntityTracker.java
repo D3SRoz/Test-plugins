@@ -8,25 +8,28 @@ import java.util.Map;
 
 /** Where this client may currently see each entity, given what has been sent and what it has confirmed. */
 public final class EntityTracker {
-    /** Vanilla smooths entity movement over three ticks; keep old positions a little longer than that. */
-    private static final int INTERPOLATION_PINGS = 5;
-    private static final long INTERPOLATION_MS = 250;
-    /** After a stall many pings are answered in one client tick, so ticks have to pass as well. */
-    private static final int INTERPOLATION_TICKS = 4;
+    /** Vanilla smooths entity movement over three ticks, unless a 26.3 server says otherwise. */
+    static final int INTERPOLATION = 3;
+    private static final int MAX_INTERPOLATION = 20;
+    /** Clients that are idle, or hide their ticks, have certainly caught up after this long. */
+    private static final long INTERPOLATION_LIMIT_MS = 2000;
     private static final int MAX_SAMPLES = 200;
 
     private static final class Sample {
         final double x, y, z;
         final long sentIndex;
+        /** Client ticks from receiving this position to showing it. */
+        final int ticks;
         long confirmedIndex = -1;
         long confirmedAt;
         int confirmedTick;
 
-        Sample(double x, double y, double z, long sentIndex) {
+        Sample(double x, double y, double z, long sentIndex, int ticks) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.sentIndex = sentIndex;
+            this.ticks = Math.max(INTERPOLATION, Math.min(MAX_INTERPOLATION, ticks));
         }
     }
 
@@ -53,22 +56,22 @@ public final class EntityTracker {
         boolean standable = t.contains("BOAT") || t.contains("RAFT") || t.contains("SHULKER") || t.contains("GHAST")
                 || t.contains("MINECART") || t.contains("CUBE") || t.contains("SLIME");
         Tracked e = new Tracked(t.endsWith("PLAYER"), standable);
-        e.samples.add(new Sample(x, y, z, transactions.sent));
+        e.samples.add(new Sample(x, y, z, transactions.sent, INTERPOLATION));
         entities.put(id, e);
     }
 
-    void moveBy(int id, double dx, double dy, double dz) {
+    void moveBy(int id, double dx, double dy, double dz, int ticks) {
         Tracked e = entities.get(id);
         if (e != null) {
             Sample last = e.samples.getLast();
-            e.samples.add(new Sample(last.x + dx, last.y + dy, last.z + dz, transactions.sent));
+            e.samples.add(new Sample(last.x + dx, last.y + dy, last.z + dz, transactions.sent, ticks));
         }
     }
 
-    void moveTo(int id, double x, double y, double z) {
+    void moveTo(int id, double x, double y, double z, int ticks) {
         Tracked e = entities.get(id);
         if (e != null) {
-            e.samples.add(new Sample(x, y, z, transactions.sent));
+            e.samples.add(new Sample(x, y, z, transactions.sent, ticks));
         }
     }
 
@@ -98,10 +101,13 @@ public final class EntityTracker {
                 Iterator<Sample> it = e.samples.iterator();
                 it.next();
                 Sample second = it.next();
+                // Keep old positions a little longer than the smoothing takes. After a stall many pings are
+                // answered in one client tick, so ticks have to pass as well.
                 if (e.samples.size() > MAX_SAMPLES || second.confirmedIndex >= 0
-                        && transactions.confirmed - second.confirmedIndex >= INTERPOLATION_PINGS
-                        && now - second.confirmedAt >= INTERPOLATION_MS
-                        && clientTick - second.confirmedTick >= INTERPOLATION_TICKS) {
+                        && transactions.confirmed - second.confirmedIndex >= second.ticks + 2
+                        && now - second.confirmedAt >= (second.ticks + 2) * 50L
+                        && (clientTick - second.confirmedTick >= second.ticks + 1
+                        || now - second.confirmedAt >= INTERPOLATION_LIMIT_MS)) {
                     e.samples.poll();
                 } else {
                     break;

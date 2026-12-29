@@ -11,6 +11,9 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.protocol.teleport.RelativeFlag;
+import com.github.retrooper.packetevents.protocol.vector.positionpath.PositionPath;
+import com.github.retrooper.packetevents.protocol.vector.positionpath.SteppedPositionPath;
+import com.github.retrooper.packetevents.protocol.vector.vecdelta.VecDelta;
 import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.util.Vector3i;
@@ -25,6 +28,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPong;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTeleportConfirm;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientWindowConfirmation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityPositionSync;
@@ -47,6 +51,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Turns PacketEvents packets into engine calls. The same class serves every platform. */
 public final class PacketBridge extends PacketListenerAbstract {
+    private static final int PROTOCOL_26_3 = 777;
+
     private final Engine engine;
     private final Map<UUID, User> users = new ConcurrentHashMap<>();
 
@@ -71,6 +77,11 @@ public final class PacketBridge extends PacketListenerAbstract {
                 : new WrapperPlayServerWindowConfirmation(0, (short) id, false);
     }
 
+    /** By number, so PacketEvents builds that do not know 26.3 still load this class. */
+    private static boolean server263() {
+        return PacketEvents.getAPI().getServerManager().getVersion().getProtocolVersion() >= PROTOCOL_26_3;
+    }
+
     /** The state for this connection. Null if untracked, or if a newer connection has taken over the player. */
     private PlayerData data(User user, boolean joining) {
         UUID uuid = user == null ? null : user.getUUID();
@@ -89,6 +100,9 @@ public final class PacketBridge extends PacketListenerAbstract {
         }
         PlayerData data = engine.player(uuid, user.getName(), user.getClientVersion().getProtocolVersion());
         if (data != null) {
+            if (server263()) {
+                data.expectPositionInConfirm();
+            }
             users.put(uuid, user);
         }
         return data;
@@ -128,6 +142,11 @@ public final class PacketBridge extends PacketListenerAbstract {
             Location at = move.getLocation();
             data.onMove(move.hasPositionChanged(), move.hasRotationChanged(), move.isOnGround(),
                     at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch(), now);
+        } else if (type == PacketType.Play.Client.TELEPORT_CONFIRM) {
+            if (server263()) {
+                WrapperPlayClientTeleportConfirm at = new WrapperPlayClientTeleportConfirm(event);
+                data.onTeleportConfirm(at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+            }
         } else if (type == PacketType.Play.Client.CLIENT_TICK_END) {
             data.onTickEnd(now);
         } else if (type == PacketType.Play.Client.PONG) {
@@ -226,14 +245,26 @@ public final class PacketBridge extends PacketListenerAbstract {
             data.onPingSent(new WrapperPlayServerWindowConfirmation(event).getActionId(), System.currentTimeMillis());
         } else if (type == PacketType.Play.Server.ENTITY_RELATIVE_MOVE) {
             WrapperPlayServerEntityRelativeMove move = new WrapperPlayServerEntityRelativeMove(event);
+            if (server263()) {
+                Paths.move(data, move.getEntityId(), move.getDelta());
+                return;
+            }
             data.entityMoved(move.getEntityId(), move.getDeltaX(), move.getDeltaY(), move.getDeltaZ());
         } else if (type == PacketType.Play.Server.ENTITY_RELATIVE_MOVE_AND_ROTATION) {
             WrapperPlayServerEntityRelativeMoveAndRotation move = new WrapperPlayServerEntityRelativeMoveAndRotation(event);
+            if (server263()) {
+                Paths.move(data, move.getEntityId(), move.getDelta());
+                return;
+            }
             data.entityMoved(move.getEntityId(), move.getDeltaX(), move.getDeltaY(), move.getDeltaZ());
         } else if (type == PacketType.Play.Server.ENTITY_TELEPORT) {
             teleportEntity(new WrapperPlayServerEntityTeleport(event), data);
         } else if (type == PacketType.Play.Server.ENTITY_POSITION_SYNC) {
             WrapperPlayServerEntityPositionSync sync = new WrapperPlayServerEntityPositionSync(event);
+            if (server263()) {
+                Paths.place(data, sync.getId(), sync.getPosition());
+                return;
+            }
             Vector3d at = sync.getValues().getPosition();
             data.entityPlaced(sync.getId(), at.getX(), at.getY(), at.getZ());
         } else if (type == PacketType.Play.Server.SPAWN_PLAYER) {
@@ -285,6 +316,42 @@ public final class PacketBridge extends PacketListenerAbstract {
             data.entityRemoved(teleport.getEntityId());
         } else {
             data.entityPlaced(teleport.getEntityId(), at.getX(), at.getY(), at.getZ());
+        }
+    }
+
+    /**
+     * 26.3 servers send a path the client follows step by step, not just its end, and the entity may be hit
+     * anywhere along it. A class of its own because PacketEvents before 2.14 lacks these types.
+     */
+    private static final class Paths {
+        static void move(PlayerData data, int id, VecDelta delta) {
+            PositionPath path = delta.applyAsPath(Vector3d.zero());
+            if (!(path instanceof SteppedPositionPath)) {
+                Vector3d by = path.getEndPosition();
+                data.entityMoved(id, by.getX(), by.getY(), by.getZ());
+                return;
+            }
+            Vector3d from = Vector3d.zero();
+            int ticks = 0;
+            for (SteppedPositionPath.Step step : ((SteppedPositionPath) path).getSteps()) {
+                Vector3d to = step.position();
+                ticks += step.tickOffset();
+                data.entityMoved(id, to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ(), ticks);
+                from = to;
+            }
+        }
+
+        static void place(PlayerData data, int id, PositionPath path) {
+            if (!(path instanceof SteppedPositionPath)) {
+                Vector3d at = path.getEndPosition();
+                data.entityPlaced(id, at.getX(), at.getY(), at.getZ());
+                return;
+            }
+            int ticks = 0;
+            for (SteppedPositionPath.Step step : ((SteppedPositionPath) path).getSteps()) {
+                ticks += step.tickOffset();
+                data.entityPlaced(id, step.x(), step.y(), step.z(), ticks);
+            }
         }
     }
 
