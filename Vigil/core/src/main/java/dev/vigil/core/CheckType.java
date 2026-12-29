@@ -28,7 +28,7 @@ public enum CheckType {
     GROUND_SPOOF("groundspoof", "Claimed to stand on air or water (NoFall, Jesus)", 4, false, true),
     TIMER("timer", "Game running faster than real time", 4, false, true),
     BLINK("blink", "Held back movement while still connected", 3, false, false),
-    PLACE_REACH("place-reach", "Used a block from too far away", 4, false, false),
+    PLACE_REACH("block-place-interaction", "Placed on or used a block from too far away", 4, false, false),
     PLACE_ROTATION("place-rotation", "Placed without looking at the block (Scaffold)", 3, false, false),
     PLACE_FACE("place-face", "Placed on a face that cannot be seen", 4, false, false),
     BREAK_REACH("break-reach", "Broke a block from too far away (Nuker)", 4, false, false),
@@ -51,10 +51,15 @@ public enum CheckType {
         this.setsBack = setsBack;
     }
 
+    /** What this check was called before, so old settings and flag logs still count. */
+    String oldId() {
+        return this == PLACE_REACH ? "place-reach" : id;
+    }
+
     /** Null if there is no such check. */
     static CheckType byId(String id) {
         for (CheckType type : values()) {
-            if (type.id.equals(id)) {
+            if (type.id.equals(id) || type.oldId().equals(id)) {
                 return type;
             }
         }

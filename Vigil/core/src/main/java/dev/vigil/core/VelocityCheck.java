@@ -67,6 +67,21 @@ final class VelocityCheck {
         return most;
     }
 
+    /** The most a player may rise this tick, given what they could have done without the pushes. */
+    double verticalLimit(double most) {
+        double added = 0;
+        for (Push p : pushes) {
+            if (p.excuses()) {
+                if (p.additive) {
+                    added += Math.max(0, p.vy);
+                } else {
+                    most = Math.max(most, p.vy);
+                }
+            }
+        }
+        return most + added;
+    }
+
     void onAttack() {
         for (Push p : pushes) {
             p.attacks++;

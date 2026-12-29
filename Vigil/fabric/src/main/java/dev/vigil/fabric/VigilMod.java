@@ -26,9 +26,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -148,12 +151,22 @@ public final class VigilMod implements DedicatedServerModInitializer, Platform {
         env.scale = player.getAttributeValue(Attributes.SCALE);
         env.gravity = player.getAttributeValue(Attributes.GRAVITY);
         env.stepHeight = player.getAttributeValue(Attributes.STEP_HEIGHT);
+        MobEffectInstance jumpBoost = player.getEffect(MobEffects.JUMP_BOOST);
+        env.jumpPower = player.getAttributeValue(Attributes.JUMP_STRENGTH)
+                + (jumpBoost == null ? 0 : 0.1 * (jumpBoost.getAmplifier() + 1));
+        env.waterEfficiency = player.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY);
+        env.dolphin = player.hasEffect(MobEffects.DOLPHINS_GRACE);
         ServerLevel level = player.level();
-        env.scan((x, y, z) -> level.hasChunk(x >> 4, z >> 4)
-                ? traits.computeIfAbsent(level.getBlockState(new BlockPos(x, y, z)).getBlock(),
-                        block -> BlockTraits.of(BuiltInRegistries.BLOCK.getKey(block).getPath()))
+        env.scan((x, y, z) -> level.hasChunk(x >> 4, z >> 4) ? traits(level.getBlockState(new BlockPos(x, y, z)))
                 : BlockTraits.OTHER, player.getX(), player.getY(), player.getZ());
         return env;
+    }
+
+    private int traits(BlockState state) {
+        int found = traits.computeIfAbsent(state.getBlock(),
+                block -> BlockTraits.of(BuiltInRegistries.BLOCK.getKey(block).getPath()));
+        FluidState fluid = state.getFluidState();
+        return fluid.isEmpty() ? found : found | BlockTraits.LIQUID | (fluid.isSource() ? 0 : BlockTraits.FLOWING);
     }
 
     // ---- Platform ----------------------------------------------------------------------------------------

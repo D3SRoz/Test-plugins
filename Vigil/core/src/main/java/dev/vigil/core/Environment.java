@@ -7,7 +7,6 @@ package dev.vigil.core;
 public final class Environment {
     // World, from scan(), and where it was scanned.
     double scanX, scanY, scanZ;
-    public boolean airClear;
     public boolean noSolid;
     public boolean liquid;
     public boolean climb;
@@ -15,7 +14,13 @@ public final class Environment {
     public boolean bouncy;
     public boolean headBlocked;
     public boolean wallNear;
-    public double slipperiness = 0.6;
+    /** Whether any liquid nearby has a current. */
+    public boolean flowing;
+    /** What scan() read, cell by cell. */
+    private int gridX, gridY, gridZ, sizeX, sizeY, sizeZ;
+    private int[] grid = new int[0];
+    /** This and earlier scans. Set on the merged snapshot the checks use. */
+    Terrain terrain;
 
     // Player state, from the platform.
     public int entityId = -1;
@@ -33,6 +38,13 @@ public final class Environment {
     /** Movement speed including the sprint bonus: 0.13 for a normal sprinting player. */
     public double sprintSpeed = 0.13;
     public double gravity = 0.08;
+    /** Upward speed of a jump, jump boost included. */
+    public double jumpPower = 0.42;
+    /** Depth strider: 0 for none, 1 for level 3. */
+    public double waterEfficiency;
+    double waterEfficiencyMin;
+    /** Has dolphin's grace. */
+    public boolean dolphin;
     public double stepHeight = 0.6;
     /** Server-side reach attribute, or 0 when the version has none. */
     public double entityReach;
@@ -56,11 +68,20 @@ public final class Environment {
         int headFrom = floor(y + height - 0.01);
         int feet = floor(y + 0.001);
         int seen = 0;
+        gridX = minX;
+        gridY = minY;
+        gridZ = minZ;
+        sizeX = maxX - minX + 1;
+        sizeY = maxY - minY + 1;
+        sizeZ = maxZ - minZ + 1;
+        grid = new int[sizeX * sizeY * sizeZ];
+        int cell = 0;
         for (int by = minY; by <= maxY; by++) {
             for (int bx = minX; bx <= maxX; bx++) {
                 for (int bz = minZ; bz <= maxZ; bz++) {
                     int traits = blocks.traits(bx, by, bz);
                     seen |= traits;
+                    grid[cell++] = traits;
                     if ((traits & BlockTraits.OTHER) != 0) {
                         headBlocked |= by >= headFrom;
                         wallNear |= by >= feet;
@@ -68,14 +89,19 @@ public final class Environment {
                 }
             }
         }
-        airClear = seen == BlockTraits.AIR;
-        noSolid = (seen & ~(BlockTraits.AIR | BlockTraits.LIQUID)) == 0;
         liquid = (seen & BlockTraits.LIQUID) != 0;
         climb = (seen & BlockTraits.CLIMB) != 0;
         sticky = (seen & BlockTraits.STICKY) != 0;
         bouncy = (seen & BlockTraits.BOUNCY) != 0;
-        slipperiness = (seen & BlockTraits.BLUE_ICE) != 0 ? 0.989
-                : (seen & BlockTraits.ICE) != 0 ? 0.98 : bouncy ? 0.8 : 0.6;
+        noSolid = (seen & ~(BlockTraits.AIR | BlockTraits.LIQUID | BlockTraits.FLOWING)) == 0;
+        flowing = (seen & BlockTraits.FLOWING) != 0;
+    }
+
+    /** What this scan saw in a cell, or 0 if it did not look there. */
+    int traitsAt(int x, int y, int z) {
+        int dx = x - gridX, dy = y - gridY, dz = z - gridZ;
+        return dx < 0 || dy < 0 || dz < 0 || dx >= sizeX || dy >= sizeY || dz >= sizeZ ? 0
+                : grid[(dy * sizeX + dx) * sizeZ + dz];
     }
 
     /**
@@ -92,7 +118,6 @@ public final class Environment {
 
     /** Adds an older snapshot, always resolving disagreement in the player's favour. */
     void mergeWorld(Environment o) {
-        airClear &= o.airClear;
         noSolid &= o.noSolid;
         liquid |= o.liquid;
         climb |= o.climb;
@@ -100,7 +125,7 @@ public final class Environment {
         bouncy |= o.bouncy;
         headBlocked |= o.headBlocked;
         wallNear |= o.wallNear;
-        slipperiness = Math.max(slipperiness, o.slipperiness);
+        flowing |= o.flowing;
     }
 
     void mergeState(Environment o) {
@@ -115,6 +140,10 @@ public final class Environment {
         spear |= o.spear;
         sprintSpeed = Math.max(sprintSpeed, o.sprintSpeed);
         gravity = Math.min(gravity, o.gravity);
+        jumpPower = Math.max(jumpPower, o.jumpPower);
+        waterEfficiencyMin = Math.min(waterEfficiencyMin, o.waterEfficiency);
+        waterEfficiency = Math.max(waterEfficiency, o.waterEfficiency);
+        dolphin |= o.dolphin;
         stepHeight = Math.max(stepHeight, o.stepHeight);
         entityReach = Math.max(entityReach, o.entityReach);
         blockReach = Math.max(blockReach, o.blockReach);
@@ -126,7 +155,6 @@ public final class Environment {
         e.scanX = scanX;
         e.scanY = scanY;
         e.scanZ = scanZ;
-        e.airClear = airClear;
         e.noSolid = noSolid;
         e.liquid = liquid;
         e.climb = climb;
@@ -134,7 +162,7 @@ public final class Environment {
         e.bouncy = bouncy;
         e.headBlocked = headBlocked;
         e.wallNear = wallNear;
-        e.slipperiness = slipperiness;
+        e.flowing = flowing;
         e.entityId = entityId;
         e.ping = ping;
         e.bypass = bypass;
@@ -148,6 +176,10 @@ public final class Environment {
         e.spear = spear;
         e.sprintSpeed = sprintSpeed;
         e.gravity = gravity;
+        e.jumpPower = jumpPower;
+        e.waterEfficiency = waterEfficiency;
+        e.waterEfficiencyMin = waterEfficiency;
+        e.dolphin = dolphin;
         e.stepHeight = stepHeight;
         e.entityReach = entityReach;
         e.blockReach = blockReach;

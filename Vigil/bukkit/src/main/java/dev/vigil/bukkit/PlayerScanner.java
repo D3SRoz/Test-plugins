@@ -4,6 +4,8 @@ import dev.vigil.core.BlockTraits;
 import dev.vigil.core.Environment;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -20,7 +22,14 @@ final class PlayerScanner {
     private final Method riptiding = method(Player.class, "isRiptiding");
     private final Method handRaised = method(Player.class, "isHandRaised");
     private Method getAttribute, getValue;
-    private final Object speed, entityReach, blockReach, scale, gravity, stepHeight;
+    private final Object speed, entityReach, blockReach, scale, gravity, stepHeight, jumpStrength, waterEfficiency;
+    /** Marks a cached block type whose traits also depend on the state of each block. */
+    private static final int BY_STATE = 1 << 20;
+    private final Method blockData = method(Block.class, "getBlockData");
+    private final Class<?> waterlogged = type("org.bukkit.block.data.Waterlogged");
+    private final Method isWaterlogged = method(waterlogged, "isWaterlogged");
+    private final Class<?> levelled = type("org.bukkit.block.data.Levelled");
+    private final Method level = method(levelled, "getLevel");
 
     PlayerScanner() {
         Class<?> attribute = type("org.bukkit.attribute.Attribute");
@@ -35,6 +44,8 @@ final class PlayerScanner {
         scale = constant(attribute, "SCALE", "GENERIC_SCALE");
         gravity = constant(attribute, "GRAVITY", "GENERIC_GRAVITY");
         stepHeight = constant(attribute, "STEP_HEIGHT", "GENERIC_STEP_HEIGHT");
+        jumpStrength = constant(attribute, "JUMP_STRENGTH", "GENERIC_JUMP_STRENGTH");
+        waterEfficiency = constant(attribute, "WATER_MOVEMENT_EFFICIENCY", "GENERIC_WATER_MOVEMENT_EFFICIENCY");
     }
 
     Environment scan(Player player) {
@@ -51,7 +62,7 @@ final class PlayerScanner {
         ItemStack held = player.getItemInHand();
         env.spear = held != null && held.getType().name().endsWith("_SPEAR");
 
-        int speedLevel = 0;
+        int speedLevel = 0, jumpLevel = 0;
         for (PotionEffect effect : player.getActivePotionEffects()) {
             String name = effect.getType().getName();
             if (name.equals("LEVITATION")) {
@@ -60,6 +71,10 @@ final class PlayerScanner {
                 env.slowFalling = true;
             } else if (name.equals("SPEED")) {
                 speedLevel = effect.getAmplifier() + 1;
+            } else if (name.equals("JUMP") || name.equals("JUMP_BOOST")) {
+                jumpLevel = effect.getAmplifier() + 1;
+            } else if (name.equals("DOLPHINS_GRACE")) {
+                env.dolphin = true;
             }
         }
         double walking = value(player, speed, -1);
@@ -73,6 +88,8 @@ final class PlayerScanner {
         env.scale = value(player, scale, 1);
         env.gravity = value(player, gravity, 0.08);
         env.stepHeight = value(player, stepHeight, 0.6);
+        env.jumpPower = value(player, jumpStrength, 0.42) + 0.1 * jumpLevel;
+        env.waterEfficiency = waterEfficiency == null ? depthStrider(player) : value(player, waterEfficiency, 0);
 
         org.bukkit.Location at = player.getLocation();
         World world = player.getWorld();
@@ -85,11 +102,54 @@ final class PlayerScanner {
             if (!world.isChunkLoaded(x >> 4, z >> 4)) {
                 return BlockTraits.OTHER;
             }
-            return traits.computeIfAbsent(world.getBlockAt(x, y, z).getType(), m -> BlockTraits.of(m.name()));
+            Block block = world.getBlockAt(x, y, z);
+            Integer known = traits.get(block.getType());
+            if (known == null) {
+                known = BlockTraits.of(block.getType().name());
+                if ((known & BlockTraits.LIQUID) != 0 || waterlogged != null && waterlogged.isInstance(data(block))) {
+                    known |= BY_STATE;
+                }
+                traits.put(block.getType(), known);
+            }
+            return (known & BY_STATE) == 0 ? known : withState(known & ~BY_STATE, block);
         } catch (RuntimeException otherRegion) {
             // Folia refuses reads across a region border. Unknown means solid, which disables strict checks.
             return BlockTraits.OTHER;
         }
+    }
+
+    /** Adds what only this block's state tells: a current, or water inside a solid block. */
+    private int withState(int traits, Block block) {
+        Object data = data(block);
+        try {
+            if (data == null) {
+                // Before 1.13 the data value of a liquid is how far it has flowed.
+                return block.getData() == 0 ? traits : traits | BlockTraits.FLOWING;
+            }
+            if (levelled.isInstance(data) && (traits & BlockTraits.LIQUID) != 0) {
+                return (int) level.invoke(data) == 0 ? traits : traits | BlockTraits.FLOWING;
+            }
+            if (waterlogged.isInstance(data) && (boolean) isWaterlogged.invoke(data)) {
+                return traits | BlockTraits.LIQUID;
+            }
+        } catch (ReflectiveOperationException e) {
+            // Unknown state: allow for a current.
+            return (traits & BlockTraits.LIQUID) != 0 ? traits | BlockTraits.FLOWING : traits;
+        }
+        return traits;
+    }
+
+    private Object data(Block block) {
+        try {
+            return blockData == null ? null : blockData.invoke(block);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    private static double depthStrider(Player player) {
+        ItemStack boots = player.getInventory().getBoots();
+        return boots == null ? 0 : Math.min(3, boots.getEnchantmentLevel(Enchantment.DEPTH_STRIDER)) / 3.0;
     }
 
     private double value(Player player, Object attribute, double fallback) {

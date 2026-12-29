@@ -15,6 +15,8 @@ public final class BlockTraits {
     public static final int BLUE_ICE = 64;
     /** Anything else that occupies space. */
     public static final int OTHER = 128;
+    /** Liquid with a current. Platforms add this, and LIQUID for waterlogged blocks; names do not tell. */
+    public static final int FLOWING = 256;
 
     private BlockTraits() {
     }

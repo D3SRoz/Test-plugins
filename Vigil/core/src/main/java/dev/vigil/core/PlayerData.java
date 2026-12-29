@@ -14,6 +14,7 @@ import java.util.UUID;
  */
 public final class PlayerData {
     static final int PROTOCOL_1_8 = 47;
+    static final int PROTOCOL_1_13 = 393;
     static final int PROTOCOL_1_17 = 755;
     static final int PROTOCOL_1_18_2 = 758;
     static final int PROTOCOL_1_21 = 767;
@@ -64,6 +65,8 @@ public final class PlayerData {
     private double extraMoves;
     private long lastWithheldFlag;
     private int heldSlot = -1;
+    /** Block and tick of recent placements. */
+    private final ArrayDeque<int[]> placed = new ArrayDeque<>();
 
     private int teleportsActive;
     private int teleportResponses;
@@ -125,13 +128,18 @@ public final class PlayerData {
             }
             Environment merged = now.copy();
             int age = history.size();
+            // The client may still see what was there one round trip ago.
+            int worldTicks = 5 + now.ping / 50;
+            List<Environment> recent = new ArrayList<>();
             for (Environment old : history) {
                 age--;
                 merged.mergeState(old);
-                if (age < 5) {
+                if (age < worldTicks) {
                     merged.mergeWorld(old);
+                    recent.add(0, old);
                 }
             }
+            merged.terrain = new Terrain(recent);
             env = merged;
         }
     }
@@ -323,10 +331,34 @@ public final class PlayerData {
         combat.onItemUse();
         if (face >= 0 && face <= 5) {
             clicks.onPlace();
+            rememberPlaced(face, bx, by, bz);
         }
         if (active() && face >= 0 && face <= 5) {
             blocks.onPlace(face, bx, by, bz, env);
         }
+    }
+
+    /** The client stands on a block from the moment it places it, even if the server then refuses. */
+    private void rememberPlaced(int face, int bx, int by, int bz) {
+        int[] step = {0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, -1, 0, 0, 1, 0, 0};
+        placed.addLast(new int[]{bx + step[face * 3], by + step[face * 3 + 1], bz + step[face * 3 + 2], tick});
+        if (placed.size() > 16) {
+            placed.pollFirst();
+        }
+    }
+
+    /** Whether the player may be standing on a block they just placed. */
+    boolean placedUnder(double half) {
+        int keep = 10 + env.ping / 50;
+        int below = Terrain.floor(y - 0.001);
+        for (int[] at : placed) {
+            if (tick - at[3] <= keep && at[1] == below
+                    && at[0] + 1 > Math.min(x, x - dx) - half && at[0] < Math.max(x, x - dx) + half
+                    && at[2] + 1 > Math.min(z, z - dz) - half && at[2] < Math.max(z, z - dz) + half) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void onHeldSlot(int slot) {
@@ -469,6 +501,10 @@ public final class PlayerData {
         return velocity.possible();
     }
 
+    double velocityRise(double most) {
+        return velocity.verticalLimit(most);
+    }
+
     double velocityAllowance() {
         return velocity.horizontalAllowance();
     }
@@ -494,7 +530,8 @@ public final class PlayerData {
         }
         if (type.setsBack) {
             lastMovementFlagTick = tick;
-            if (s.setbacks && hasSafe && tick - lastSetbackTick > 10) {
+            // Never upwards: falling into the void and cheating on purpose must not be a way out.
+            if (s.setbacks && hasSafe && (e == null || safeY <= e.scanY + 2) && tick - lastSetbackTick > 10) {
                 lastSetbackTick = tick;
                 engine.platform.setback(uuid, safeX, safeY, safeZ);
             }

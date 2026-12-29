@@ -40,8 +40,10 @@ public final class DetectionTest {
                 });
             }
             honestEdgeCases(protocol);
+            honestTerrain(protocol);
             cheats(protocol);
             disablers(protocol);
+            terrainCheats(protocol);
         }
         confirmedTeleports();
         steppedPaths();
@@ -156,6 +158,192 @@ public final class DetectionTest {
         check("menu reopened at once still counts as open protocol=" + protocol, c.data.containersOpen == 1);
     }
 
+    /** Every kind of ground the movement limits make a statement about. */
+    private static void honestTerrain(int protocol) {
+        for (int seed = 1; seed <= 25; seed++) {
+            int s = seed;
+            legit("mixed terrain", protocol, seed, c -> {
+                c.world = TestWorld.patches(s);
+                c.latency = 40 + s * 12;
+                explore(c, 3000);
+            });
+            legit("mixed terrain on a bad connection", protocol, seed, c -> {
+                c.world = TestWorld.patches(s);
+                c.latency = 250;
+                c.jitter = 80;
+                c.spike = 900;
+                explore(c, 2000);
+            });
+            legit("mixed terrain with depth strider and speed", protocol, seed, c -> {
+                c.waterEfficiency = (s % 3 + 1) / 3.0;
+                c.sprintSpeed = 0.13 * 1.4;
+                c.jumpPower = 0.62;
+                run(c, 40);
+                c.world = TestWorld.patches(s);
+                explore(c, 2000);
+            });
+            legit("swimming", protocol, seed, c -> {
+                c.world = TestWorld.ocean();
+                c.dolphin = s % 4 == 0 && protocol >= 393;
+                run(c, 20);
+                explore(c, 2500);
+            });
+            legit("running on ice", protocol, seed, c -> {
+                c.world = TestWorld.floor(BlockTraits.ICE);
+                explore(c, 2000);
+            });
+        }
+        legit("climbing a ladder", protocol, 7, c -> {
+            c.world = TestWorld.wall(true);
+            run(c, 400);
+            check("the ladder was climbed", c.y > 80);
+            c.forward = -1;
+            run(c, 100);
+        });
+        legit("walking into a wall", protocol, 7, c -> {
+            c.world = TestWorld.wall(false);
+            run(c, 100);
+            check("the wall was reached", Math.abs(c.z - 39.7) < 0.01);
+            for (int i = 0; i < 20; i++) {
+                c.jump = i % 2 == 0;
+                c.yaw = i * 9;
+                run(c, 20);
+            }
+        });
+        legit("falling slowly", protocol, 7, c -> {
+            c.slowFalling = true;
+            run(c, 40);
+            c.world = TestWorld.floor(BlockTraits.OTHER);
+            c.y = 100;
+            c.data.exemptMovement(20);
+            run(c, 400);
+        });
+        legit("eating while sprint-jumping", protocol, 7, c -> {
+            c.world = TestWorld.floor(BlockTraits.OTHER);
+            c.jump = true;
+            run(c, 100);
+            c.using = true;
+            run(c, 400);
+        });
+        legit("standing on a block the server refused", protocol, 7, c -> {
+            c.latency = 300;
+            c.forward = 0;
+            run(c, 40);
+            c.manual = true;
+            c.later(t -> c.data.onPlace(1, (int) Math.floor(c.data.x), 63, (int) Math.floor(c.data.z)));
+            double my = 0.42;
+            while (my > -0.2) {
+                c.packet(0, my, 0, false);
+                c.endTick();
+                c.tick();
+                my = (my - 0.08) * 0.98;
+            }
+            // Client and server disagree about the block for one round trip.
+            for (int i = 0; i < 6; i++) {
+                c.packet(0, 65 - c.y, 0, true);
+                c.endTick();
+                c.tick();
+            }
+            c.manual = false;
+        });
+    }
+
+    /** Wanders about like a player with no plan: turning, jumping, diving, stopping. */
+    private static void explore(SimulatedClient c, int ticks) {
+        double turn = 0;
+        for (int i = 0; i < ticks; i++) {
+            if (i % 20 == 0) {
+                c.jump = c.random.nextInt(3) > 0;
+                c.strafe = c.random.nextInt(3) - 1;
+                c.forward = c.random.nextInt(6) == 0 ? -1 : 1;
+                turn = c.random.nextGaussian() * 4;
+            }
+            c.mouse(turn + c.random.nextGaussian() * 3, c.random.nextGaussian() * 6 - c.pitch * 0.03);
+            c.tick();
+        }
+    }
+
+    /** Movement cheats near water, ice, ladders, walls and floors, where nothing used to be judged. */
+    private static void terrainCheats(int protocol) {
+        // LiquidBounce TerrainSpeed, default settings: water 0.44 a tick and 1.0 sprinting, ladders 0.2872.
+        for (double perTick : new double[]{0.3, 0.44, 1.0}) {
+            steady("water speed " + perTick, protocol, CheckType.SPEED, TestWorld.ocean(), 63.2, 0, perTick, false);
+            steady("water speed at depth " + perTick, protocol, CheckType.SPEED, TestWorld.ocean(), 55, 0, perTick, false);
+        }
+        steady("water speed up 1.0", protocol, CheckType.FLY, TestWorld.ocean(), 51, 1, 0, false);
+        steady("walking on water, claiming ground", protocol, CheckType.GROUND_SPOOF, TestWorld.ocean(), 64, 0, 0.2, true);
+        steady("walking on water", protocol, CheckType.FLY, TestWorld.ocean(), 64.01, 0, 0.2, false);
+        steady("fast ladder", protocol, CheckType.FLY, TestWorld.wall(true), 64, 0.2872, 0, false);
+        steady("spider", protocol, CheckType.FLY, TestWorld.wall(false), 64, 0.2, 0, false);
+        steady("spider claiming ground", protocol, CheckType.GROUND_SPOOF, TestWorld.wall(false), 65, 0.25, 0, true);
+        steady("ice speed", protocol, CheckType.SPEED, TestWorld.floor(BlockTraits.ICE), 64, 0, 0.7, true);
+        steady("hovering just above the floor", protocol, CheckType.FLY, TestWorld.floor(0), 64.9, 0, 0.25, false);
+        steady("flying up fast", protocol, CheckType.FLY, TestWorld.floor(0), 64, 0.7, 0, false);
+        cheat("high jumps", protocol, CheckType.FLY, c -> {
+            c.jumpPower = 0.42;
+            for (int i = 0; i < 4; i++) {
+                run(c, 40);
+                c.manual = true;
+                double my = 0.9;
+                do {
+                    my = c.y + my < 64 ? 64 - c.y : my;
+                    c.packet(0, my, 0, c.y + my <= 64);
+                    c.endTick();
+                    c.tick();
+                    my = (my - 0.08) * 0.98;
+                } while (c.y > 64);
+                c.manual = false;
+            }
+        });
+        cheat("running with tiny rises", protocol, CheckType.SPEED, c -> {
+            c.manual = true;
+            for (int i = 0; i < 200; i++) {
+                c.packet(0, i % 40 == 39 ? 64 - c.y : 1 / 64.0, 0.6, true);
+                c.endTick();
+                c.tick();
+            }
+        });
+        cheat("nofall every other tick", protocol, CheckType.GROUND_SPOOF, c -> {
+            c.floor = false;
+            c.manual = true;
+            c.y = 180;
+            c.data.exemptMovement(10);
+            double my = 0;
+            for (int i = 0; i < 24; i++) {
+                my = (my - 0.08) * 0.98;
+                c.packet(0, my, 0, i % 2 == 0);
+                c.endTick();
+                c.tick();
+            }
+        });
+        cheat("noslow while jumping", protocol, CheckType.NOSLOW, c -> {
+            c.using = true;
+            c.noSlow = true;
+            c.jump = true;
+            run(c, 200);
+        });
+    }
+
+    /** The same movement every tick for five seconds, starting at this height. */
+    private static void steady(String name, int protocol, CheckType expected, TestWorld world, double y, double up,
+                               double forward, boolean ground) {
+        cheat(name, protocol, expected, c -> {
+            c.forward = 0;
+            run(c, 20);
+            c.world = world;
+            c.manual = true;
+            c.packet(0.5 - c.x, y - c.y, 39.5 - c.z, true);
+            c.endTick();
+            c.data.exemptMovement(10);
+            run(c, 5);
+            for (int i = 0; i < 100; i++) {
+                c.packet(0, up, forward, ground);
+                c.endTick();
+                c.tick();
+            }
+        });
+    }
+
     /** Tricks that once switched checks off. */
     private static void disablers(int protocol) {
         cheat("fly with abilities packets", protocol, CheckType.SPEED, c -> {
@@ -247,6 +435,7 @@ public final class DetectionTest {
             }
         }
         setbackTarget(protocol);
+        noRescue(protocol);
     }
 
     /** The server never accepted the far position, so a setback must not go there. */
@@ -264,6 +453,25 @@ public final class DetectionTest {
         run(c, 5);
         check("setback goes to a real position protocol=" + protocol,
                 c.lastSetback != null && Math.abs(c.lastSetback[2] - z) < 1);
+    }
+
+    /** Cheating on purpose while falling must not bring anyone back up. */
+    private static void noRescue(int protocol) {
+        SimulatedClient c = new SimulatedClient(protocol, 7);
+        c.engine.settings().setbacks = true;
+        c.forward = 0;
+        run(c, 60);
+        c.floor = false;
+        c.manual = true;
+        double my = 0;
+        for (int i = 0; i < 40; i++) {
+            my = (my - 0.08) * 0.98;
+            c.packet(0, my, 0, i > 20);
+            c.endTick();
+            c.tick();
+        }
+        check("no setback out of a fall protocol=" + protocol + " got " + c.violations(),
+                c.data.level(CheckType.GROUND_SPOOF) > 0 && c.lastSetback == null);
     }
 
     private static void flyTick(SimulatedClient c, double forward) {
@@ -537,6 +745,11 @@ public final class DetectionTest {
             throw new AssertionError(e);
         }
         Settings s = Settings.parse(p);
+        java.util.Properties old = new java.util.Properties();
+        old.setProperty("check.place-reach.enabled", "false");
+        check("settings under a check's old name still count", !Settings.parse(old).enabled(CheckType.PLACE_REACH)
+                && CheckType.byId("place-reach") == CheckType.PLACE_REACH
+                && CheckType.byId("block-place-interaction") == CheckType.PLACE_REACH);
         check("default file parses back", s.maxReach == 3.0 && !s.punish && s.setbacks && s.enabled(CheckType.FLY)
                 && s.punishCommand.startsWith("kick") && s.blockedBrands.length > 3);
     }
